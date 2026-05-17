@@ -1,0 +1,210 @@
+<!doctype html>
+<html class="dark" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Artist Cloud | Graph FM</title>
+    <meta
+      name="description"
+      content="Build a clustered cloud graph from a Last.fm user's top 500 artists and their strongest shared tags."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&family=Material+Symbols+Outlined:wght@300;400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="/styles.css?v=20260513-1" />
+  </head>
+  <body>
+    <div class="app-shell artist-cloud-shell">
+      <header class="topbar card">
+        <div class="topbar-head">
+          <div class="brand-block">
+            <p class="eyebrow">Artist Cloud</p>
+            <h1>Turn a Last.fm profile into a living cluster map.</h1>
+            <p class="hero-text">
+              Enter a username to pull the overall top 500 artists, collect each artist&rsquo;s strongest Last.fm tags,
+              then draw a cloud of related artists with color-coded communities and weighted connections.
+            </p>
+          </div>
+
+          <nav class="route-strip" aria-label="Pages">
+            <a class="route-link" href="/">Scrobble explorer</a>
+            <a class="route-link active" href="/cloud.html" aria-current="page">Artist cloud</a>
+          </nav>
+        </div>
+
+        <form id="cloud-form" class="query-bar cloud-query-bar" novalidate>
+          <label class="field username-field">
+            <span>Last.fm username</span>
+            <input id="cloud-username" name="username" placeholder="for example: rj" spellcheck="false" />
+          </label>
+
+          <div class="action-cluster">
+            <button class="primary-button" id="cloud-submit" type="submit">Build cloud</button>
+          </div>
+        </form>
+
+        <div class="meta-grid cloud-meta-grid">
+          <article class="meta-card">
+            <span>Artists</span>
+            <strong id="cloud-meta-artists">0</strong>
+          </article>
+          <article class="meta-card">
+            <span>Connections</span>
+            <strong id="cloud-meta-links">0</strong>
+          </article>
+          <article class="meta-card">
+            <span>Clusters</span>
+            <strong id="cloud-meta-clusters">0</strong>
+          </article>
+          <article class="meta-card">
+            <span>Lead tag</span>
+            <strong id="cloud-meta-tag">-</strong>
+          </article>
+        </div>
+
+        <p class="microcopy toolbar-note">
+          First loads can take a little while because the server is querying Last.fm for every artist&rsquo;s tag set.
+          Repeat loads are much faster thanks to in-memory caching.
+        </p>
+
+        <div class="cloud-loading hidden" id="cloud-loading" aria-live="polite">
+          <span class="cloud-spinner" aria-hidden="true"></span>
+          <div>
+            <strong>Building the cloud</strong>
+            <p class="progress-meta">
+              Pulling top artists and tag fingerprints from Last.fm, then calculating similarity links between artists.
+            </p>
+          </div>
+        </div>
+
+        <p class="status-line info" id="cloud-status">Enter a username to build their Last.fm artist cloud.</p>
+      </header>
+
+      <div class="workspace">
+        <main class="content-column">
+          <section class="card section-card">
+            <div class="section-head section-head--split">
+              <div>
+                <p class="eyebrow">Graph</p>
+                <h2>Connected artist cloud</h2>
+                <p id="cloud-summary" class="body-copy">
+                  Bubble size follows playcount. Color groups artists by their strongest shared tag communities.
+                </p>
+              </div>
+
+              <div class="inline-controls cloud-filter-bar">
+                <label class="compact-field cloud-window-field">
+                  <span>Start</span>
+                  <input
+                    id="cloud-start-date"
+                    class="date-text-input"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="10"
+                    placeholder="__/__/____"
+                    pattern="\d{2}/\d{2}/\d{4}"
+                  />
+                </label>
+
+                <label class="compact-field cloud-window-field">
+                  <span>Finish</span>
+                  <input
+                    id="cloud-finish-date"
+                    class="date-text-input"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    spellcheck="false"
+                    maxlength="10"
+                    placeholder="__/__/____"
+                    pattern="\d{2}/\d{2}/\d{4}"
+                  />
+                </label>
+
+                <label class="compact-field compact-field--range cloud-range-field">
+                  <span>Artists In Cloud</span>
+                  <div class="range-control">
+                    <input id="cloud-artist-limit" type="range" min="1" max="1" step="1" value="1" />
+                    <div class="range-control__meta">
+                      <strong id="cloud-artist-limit-value">0 / 0</strong>
+                    </div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div id="cloud-empty" class="empty-state">
+              Build a cloud to see which artists live near each other in the same Last.fm tag neighborhoods.
+            </div>
+
+            <div id="cloud-content" class="hidden">
+              <div id="cloud-legend" class="legend-row"></div>
+              <div class="cloud-frame" id="cloud-frame">
+                <svg id="cloud-svg" class="cloud-svg" role="img" aria-label="Cloud graph of related Last.fm artists"></svg>
+                <div id="cloud-tooltip" class="cloud-tooltip hidden" aria-hidden="true"></div>
+                <aside id="cloud-selection-panel" class="cloud-selection-panel hidden" aria-hidden="true" aria-live="polite">
+                  <div class="cloud-selection-head">
+                    <div class="cloud-selection-title">
+                      <p id="cloud-selection-cluster" class="cloud-selection-cluster"></p>
+                      <h3 id="cloud-selection-name" class="cloud-selection-name"></h3>
+                      <p id="cloud-selection-meta" class="body-copy"></p>
+                    </div>
+
+                    <button
+                      id="cloud-selection-close"
+                      class="cloud-selection-close"
+                      type="button"
+                      aria-label="Close selected artist details"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </button>
+                  </div>
+
+                  <div id="cloud-selection-tags" class="tag-pill-row"></div>
+
+                  <div class="cloud-related-block">
+                    <h4>Closest connections</h4>
+                    <div id="cloud-selection-links" class="cloud-related-list"></div>
+                  </div>
+
+                  <a
+                    id="cloud-selection-link"
+                    class="secondary-button cloud-external hidden"
+                    href="/"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    Open on Last.fm
+                  </a>
+                </aside>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <aside class="side-column">
+          <section class="card control-card">
+            <div class="section-head">
+              <p class="eyebrow">Read The Graph</p>
+              <h2>How clustering works</h2>
+            </div>
+
+            <p class="body-copy">
+              The page scores artist similarity using shared top tags, then keeps only the strongest connections so the
+              layout stays readable. Tight islands usually mean artists share multiple tag signals, not just one loose
+              umbrella term.
+            </p>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <script src="/vendor/d3.min.js?v=20260414-2"></script>
+    <script type="module" src="/js/cloud.js?v=20260513-1"></script>
+  </body>
+</html>

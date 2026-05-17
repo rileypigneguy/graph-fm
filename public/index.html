@@ -1,0 +1,812 @@
+<!doctype html>
+<html class="dark" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Graph FM | Sonic Architect</title>
+    <meta name="description" content="Load a Last.fm user once, then move through Graph FM analysis pages in one app." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&family=Material+Symbols+Outlined:wght@300;400;500;700&display=swap"
+    />
+    <link rel="stylesheet" href="/styles.css?v=20260513-1" />
+  </head>
+  <body data-route="input">
+    <div class="dashboard-shell">
+      <aside class="app-sidebar app-sidebar--nav-only" aria-label="Page navigation">
+        <div class="sidebar-brand sidebar-brand--compact">
+          <h2>Graph FM</h2>
+          <p class="sidebar-brand-tag">Sonic Architect</p>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Pages">
+          <button class="sidebar-link active" data-route="input" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">input</span>
+            <span class="sidebar-link__label">Input</span>
+          </button>
+          <button class="sidebar-link" data-route="cloud" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">cloud</span>
+            <span class="sidebar-link__label">Artist Cloud</span>
+          </button>
+          <button class="sidebar-link" data-route="rankings" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">bar_chart</span>
+            <span class="sidebar-link__label">Rank Comparison</span>
+          </button>
+          <button class="sidebar-link" data-route="treemap" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">grid_view</span>
+            <span class="sidebar-link__label">Genre Treemap</span>
+          </button>
+          <button class="sidebar-link" data-route="timeline" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">timeline</span>
+            <span class="sidebar-link__label">Genre Timeline</span>
+          </button>
+          <button class="sidebar-link" data-route="top-time" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">monitoring</span>
+            <span class="sidebar-link__label">Top Over Time</span>
+          </button>
+          <button class="sidebar-link" data-route="stats" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">insights</span>
+            <span class="sidebar-link__label">Listening Stats</span>
+          </button>
+          <button class="sidebar-link" data-route="achievers" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">social_leaderboard</span>
+            <span class="sidebar-link__label">First Achievers</span>
+          </button>
+          <button class="sidebar-link" data-route="uniqued" type="button">
+            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">scatter_plot</span>
+            <span class="sidebar-link__label">Uniqued</span>
+          </button>
+        </nav>
+      </aside>
+
+      <main class="app-main">
+        <header class="app-meta-shell card" aria-live="polite">
+          <div class="page-hero-copy">
+            <div class="hero-title-row">
+              <div id="profile-avatar" class="profile-avatar">GF</div>
+              <div class="page-heading">
+                <p id="page-eyebrow" class="eyebrow">Input User</p>
+                <h1 id="page-title">Enter Username</h1>
+                <p id="page-description" class="microcopy"></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-metrics">
+            <article class="hero-stat">
+              <span>Source</span>
+              <strong id="hero-source">No data</strong>
+            </article>
+            <article class="hero-stat">
+              <span>User</span>
+              <strong id="hero-user">-</strong>
+            </article>
+            <article class="hero-stat">
+              <span>Scrobbles</span>
+              <strong id="hero-scrobbles">0</strong>
+            </article>
+            <article class="hero-stat">
+              <span>Window</span>
+              <strong id="hero-window">-</strong>
+            </article>
+          </div>
+        </header>
+
+        <section class="card section-card filters-panel">
+          <div class="section-head section-head--filters">
+            <div>
+              <p class="eyebrow">Controls</p>
+              <h2>Filters</h2>
+            </div>
+            <p id="comparison-note" class="microcopy source-toolbar-note"></p>
+          </div>
+
+          <div class="filters-grid">
+            <div class="filter-group filters-shared-range">
+              <label class="compact-field filter-control filter-control--start">
+                <span>Start</span>
+                <input
+                  id="start-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+
+              <label class="compact-field filter-control filter-control--finish">
+                <span>Finish</span>
+                <input
+                  id="finish-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+            </div>
+
+            <div class="filter-group filters-rankings">
+              <label class="compact-field">
+                <span>Type</span>
+                <select id="rank-type">
+                  <option value="artist">Artists</option>
+                  <option value="album">Albums</option>
+                  <option value="track">Tracks</option>
+                  <option value="genre">Genres</option>
+                  <option value="parentGenre">Parent Genres</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Comparison date</span>
+                <input
+                  id="rank-compare-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+            </div>
+
+            <div class="filter-group filters-treemap">
+              <label class="compact-field">
+                <span>Group</span>
+                <select id="treemap-grouping">
+                  <option value="genre">Genre</option>
+                  <option value="parent">Parent genre</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Color</span>
+                <select id="treemap-mode">
+                  <option value="genre">Normal</option>
+                  <option value="movement">Rank change</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Artists</span>
+                <input id="treemap-limit" type="number" min="1" step="1" value="50" />
+              </label>
+            </div>
+
+            <div class="filter-group filters-timeline">
+              <label class="compact-field">
+                <span>Period</span>
+                <select id="timeline-period">
+                  <option value="week">Week</option>
+                  <option value="month" selected>Month</option>
+                  <option value="quarter">Quarter</option>
+                  <option value="year">Year</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Top genres</span>
+                <input id="timeline-top" type="number" min="1" step="1" value="10" />
+              </label>
+            </div>
+
+            <div class="filter-group filters-stats">
+              <label class="compact-field">
+                <span>Period</span>
+                <select id="stats-period">
+                  <option value="day">Day</option>
+                  <option value="week">Week</option>
+                  <option value="month">Month</option>
+                  <option value="quarter">Quarter</option>
+                  <option value="year">Year</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="filter-group filters-top-time">
+              <label class="compact-field">
+                <span>Type</span>
+                <select id="top-time-type">
+                  <option value="artist" selected>Artists</option>
+                  <option value="album">Albums</option>
+                  <option value="track">Tracks</option>
+                  <option value="genre">Genres</option>
+                  <option value="parentGenre">Parent Genres</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Top X</span>
+                <input id="top-time-top" type="number" min="1" max="50" step="1" value="5" />
+              </label>
+
+              <label class="compact-field">
+                <span>Frame</span>
+                <select id="top-time-period">
+                  <option value="week">Week</option>
+                  <option value="month" selected>Month</option>
+                  <option value="quarter">Quarter</option>
+                  <option value="year">Year</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Mode</span>
+                <select id="top-time-mode">
+                  <option value="cumulative" selected>From start</option>
+                  <option value="rolling">Rolling window</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Window</span>
+                <select id="top-time-window">
+                  <option value="month">Month</option>
+                  <option value="quarter">Quarter</option>
+                  <option value="year" selected>Year</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Playback</span>
+                <select id="top-time-speed">
+                  <option value="0.1">0.1x</option>
+                  <option value="0.25">0.25x</option>
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2x</option>
+                  <option value="3">3x</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="filter-group filters-achievers">
+              <label class="compact-field">
+                <span>Threshold</span>
+                <input id="achiever-threshold" type="number" min="1" step="1" value="100" />
+              </label>
+            </div>
+
+            <div class="filter-group filters-uniqued">
+              <label class="compact-field">
+                <span>Mode</span>
+                <select id="uniqued-mode">
+                  <option value="songs">Songs</option>
+                  <option value="albums">Albums</option>
+                </select>
+              </label>
+
+              <label class="compact-field">
+                <span>Top X</span>
+                <input id="uniqued-top" type="number" min="1" step="1" value="50" />
+              </label>
+
+              <label class="compact-field">
+                <span>Up to</span>
+                <input
+                  id="uniqued-end-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+            </div>
+
+            <div class="filter-group filters-cloud">
+              <label class="compact-field filter-control">
+                <span>Start</span>
+                <input
+                  id="cloud-start-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+
+              <label class="compact-field filter-control">
+                <span>Finish</span>
+                <input
+                  id="cloud-finish-date"
+                  class="date-text-input"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  maxlength="10"
+                  placeholder="__/__/____"
+                  pattern="\d{2}/\d{2}/\d{4}"
+                />
+              </label>
+
+              <label class="compact-field compact-field--range">
+                <span>Artists In Cloud</span>
+                <div class="range-control">
+                  <input id="cloud-artist-limit" type="range" min="1" max="1" step="1" value="1" />
+                  <div class="range-control__meta">
+                    <strong id="cloud-artist-limit-value">0 / 0</strong>
+                  </div>
+                </div>
+              </label>
+
+              <label class="compact-field compact-field--range">
+                <span>Max Clusters</span>
+                <div class="range-control">
+                  <input id="cloud-cluster-limit" type="range" min="1" max="50" step="1" value="15" />
+                  <div class="range-control__meta">
+                    <strong id="cloud-cluster-limit-value">15</strong>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <section class="page-view" data-view="input">
+          <div class="page-grid page-grid--input">
+            <section class="card section-card input-card">
+              <form id="loader-form" class="sidebar-form input-form" novalidate>
+                <label class="field username-field">
+                  <span>Username</span>
+                  <div class="field-shell">
+                    <span class="material-symbols-outlined field-icon" aria-hidden="true">person</span>
+                    <input
+                      id="username-input"
+                      name="username"
+                      placeholder="Enter username"
+                      spellcheck="false"
+                      autocapitalize="none"
+                      autocomplete="off"
+                    />
+                  </div>
+                </label>
+
+                <div class="action-cluster input-actions">
+                  <button class="primary-button input-action-button" id="load-api" type="submit">
+                    <span class="material-symbols-outlined button-icon" aria-hidden="true">sync</span>
+                    <span class="button-text">Load from API</span>
+                  </button>
+                  <button class="secondary-button input-action-button" id="update-api" type="button">
+                    <span class="material-symbols-outlined button-icon" aria-hidden="true">update</span>
+                    <span class="button-text">Update from API</span>
+                  </button>
+                  <button class="secondary-button input-action-button" id="load-saved" type="button">
+                    <span class="material-symbols-outlined button-icon" aria-hidden="true">history</span>
+                    <span class="button-text">Restore saved</span>
+                  </button>
+                  <button class="secondary-button input-action-button" id="save-browser" type="button">
+                    <span class="material-symbols-outlined button-icon" aria-hidden="true">save</span>
+                    <span class="button-text">Save snapshot</span>
+                  </button>
+                  <button class="ghost-button input-action-button" id="delete-current" type="button">
+                    <span class="material-symbols-outlined button-icon" aria-hidden="true">delete</span>
+                    <span class="button-text">Delete saved</span>
+                  </button>
+                </div>
+
+                <label class="checkbox-row toolbar-checkbox">
+                  <input id="save-after-load" type="checkbox" checked />
+                  <span>Save after load</span>
+                </label>
+              </form>
+
+              <div id="progress-shell" class="progress-shell hidden" aria-live="polite">
+                <div class="progress-head">
+                  <strong id="progress-stage">Loading</strong>
+                  <span id="progress-percent">0%</span>
+                </div>
+                <div class="progress-bar" aria-hidden="true">
+                  <div id="progress-fill"></div>
+                </div>
+                <p id="progress-label" class="body-copy"></p>
+                <p id="progress-meta" class="progress-meta"></p>
+              </div>
+
+              <div class="input-status-stack">
+                <p id="loader-status" class="status-line info">Enter a username.</p>
+                <p id="saved-lookup" class="saved-lookup"></p>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="page-view hidden" data-view="cloud">
+          <section class="card section-card section-card--cloud">
+            <form id="cloud-form" class="hidden" aria-hidden="true" novalidate>
+              <input id="cloud-username" name="username" type="text" />
+              <button id="cloud-submit" type="submit">Build cloud</button>
+            </form>
+
+            <div class="section-head">
+              <div>
+                <h2>Artist Cloud</h2>
+                <p id="cloud-summary" class="body-copy">
+                  Bubble size follows playcount. Color groups artists by their strongest shared tag communities.
+                </p>
+              </div>
+            </div>
+
+            <div class="meta-grid cloud-meta-grid">
+              <article class="meta-card">
+                <span>Artists</span>
+                <strong id="cloud-meta-artists">0</strong>
+              </article>
+              <article class="meta-card">
+                <span>Connections</span>
+                <strong id="cloud-meta-links">0</strong>
+              </article>
+              <article class="meta-card">
+                <span>Clusters</span>
+                <strong id="cloud-meta-clusters">0</strong>
+              </article>
+              <article class="meta-card">
+                <span>Lead tag</span>
+                <strong id="cloud-meta-tag">-</strong>
+              </article>
+            </div>
+
+            <div class="cloud-loading hidden" id="cloud-loading" aria-live="polite">
+              <span class="cloud-spinner" aria-hidden="true"></span>
+              <div>
+                <strong>Building cloud</strong>
+                <p class="progress-meta">Resolving stored artists and similarity links.</p>
+              </div>
+            </div>
+
+            <p class="status-line info" id="cloud-status">Load a user to build the cloud.</p>
+
+            <div id="cloud-empty" class="empty-state">
+              Load a user to see the cloud.
+            </div>
+
+            <div id="cloud-content" class="hidden">
+              <div id="cloud-legend" class="legend-row"></div>
+              <div class="cloud-frame graph-fullscreen-target" id="cloud-frame">
+                <button
+                  class="graph-fullscreen-button graph-fullscreen-button--overlay"
+                  data-fullscreen-target="cloud-frame"
+                  type="button"
+                >
+                  <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                  <span class="graph-fullscreen-button__label">Full screen</span>
+                </button>
+                <svg id="cloud-svg" class="cloud-svg" role="img" aria-label="Cloud graph of related Last.fm artists"></svg>
+                <div id="cloud-tooltip" class="cloud-tooltip hidden" aria-hidden="true"></div>
+                <aside id="cloud-selection-panel" class="cloud-selection-panel hidden" aria-hidden="true" aria-live="polite">
+                  <div class="cloud-selection-head">
+                    <div class="cloud-selection-title">
+                      <p id="cloud-selection-cluster" class="cloud-selection-cluster"></p>
+                      <h3 id="cloud-selection-name" class="cloud-selection-name"></h3>
+                      <p id="cloud-selection-meta" class="body-copy"></p>
+                    </div>
+
+                    <button
+                      id="cloud-selection-close"
+                      class="cloud-selection-close"
+                      type="button"
+                      aria-label="Close selected artist details"
+                    >
+                      <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    </button>
+                  </div>
+
+                  <div id="cloud-selection-tags" class="tag-pill-row"></div>
+
+                  <div class="cloud-related-block">
+                    <h4>Closest connections</h4>
+                    <div id="cloud-selection-links" class="cloud-related-list"></div>
+                  </div>
+
+                  <a
+                    id="cloud-selection-link"
+                    class="secondary-button cloud-external hidden"
+                    href="/"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  >
+                    Open on Last.fm
+                  </a>
+                </aside>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="rankings">
+          <section class="card section-card section-card--table">
+            <div class="section-head">
+              <div>
+                <h2>Rank Comparison</h2>
+                <p id="rank-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="rank-empty" class="empty-state">Load a user to compare rankings.</div>
+
+            <div id="rank-content" class="hidden">
+              <div id="rank-metrics" class="metric-strip"></div>
+              <div class="table-wrap">
+                <table class="ranking-table">
+                  <thead id="rank-head"></thead>
+                  <tbody id="rank-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="treemap">
+          <section class="card section-card">
+            <div class="section-head">
+              <div>
+                <h2>Genre Treemap</h2>
+                <p id="treemap-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div class="treemap-toolbar">
+              <p id="treemap-breadcrumb" class="body-copy"></p>
+              <button id="treemap-reset" class="secondary-button hidden" type="button">Reset zoom</button>
+            </div>
+
+            <div id="treemap-legend" class="legend-row"></div>
+            <p id="treemap-status" class="subtle-status"></p>
+
+            <div id="treemap-empty" class="empty-state">Load a user to build the treemap.</div>
+
+            <div id="treemap-content" class="hidden">
+              <div class="treemap-frame graph-fullscreen-target" id="treemap-frame">
+                <button
+                  class="graph-fullscreen-button graph-fullscreen-button--overlay"
+                  data-fullscreen-target="treemap-frame"
+                  type="button"
+                >
+                  <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                  <span class="graph-fullscreen-button__label">Full screen</span>
+                </button>
+                <svg id="treemap-svg" class="treemap-svg" role="img" aria-label="Genre treemap"></svg>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="timeline">
+          <section class="card section-card">
+            <div class="section-head">
+              <div>
+                <h2>Genre Timeline</h2>
+                <p id="timeline-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="timeline-empty" class="empty-state">Load a user to see the timeline.</div>
+
+            <div id="timeline-content" class="hidden">
+              <div id="timeline-legend" class="legend-row"></div>
+
+              <div class="chart-grid">
+                <article class="chart-card graph-fullscreen-target" id="timeline-cumulative-counts-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Cumulative Counts</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-cumulative-counts-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg id="timeline-cumulative-counts" class="chart-svg" role="img" aria-label="Cumulative genre counts"></svg>
+                </article>
+
+                <article class="chart-card graph-fullscreen-target" id="timeline-cumulative-percentages-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Cumulative Percentages</h3>
+                    <button
+                      class="graph-fullscreen-button"
+                      data-fullscreen-target="timeline-cumulative-percentages-card"
+                      type="button"
+                    >
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg
+                    id="timeline-cumulative-percentages"
+                    class="chart-svg"
+                    role="img"
+                    aria-label="Cumulative genre percentages"
+                  ></svg>
+                </article>
+
+                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-counts-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Rolling Counts</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-rolling-counts-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg id="timeline-rolling-counts" class="chart-svg" role="img" aria-label="Rolling genre counts"></svg>
+                </article>
+
+                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-percentages-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Rolling Percentages</h3>
+                    <button
+                      class="graph-fullscreen-button"
+                      data-fullscreen-target="timeline-rolling-percentages-card"
+                      type="button"
+                    >
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg
+                    id="timeline-rolling-percentages"
+                    class="chart-svg"
+                    role="img"
+                    aria-label="Rolling genre percentages"
+                  ></svg>
+                </article>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="stats">
+          <section class="card section-card">
+            <div class="section-head">
+              <div>
+                <h2>Listening Stats</h2>
+              </div>
+            </div>
+
+            <div id="stats-empty" class="empty-state">Load a user to see listening stats.</div>
+
+            <div id="stats-content" class="hidden">
+              <div id="stats-metrics" class="metric-strip"></div>
+              <div id="stats-legend" class="legend-row"></div>
+
+              <div class="chart-grid chart-grid--two">
+                <article class="chart-card graph-fullscreen-target" id="stats-periodic-chart-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Per Period</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="stats-periodic-chart-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg id="stats-periodic-chart" class="chart-svg" role="img" aria-label="Listening counts by period"></svg>
+                </article>
+
+                <article class="chart-card graph-fullscreen-target" id="stats-cumulative-chart-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Cumulative</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="stats-cumulative-chart-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg id="stats-cumulative-chart" class="chart-svg" role="img" aria-label="Cumulative listening counts"></svg>
+                </article>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="top-time">
+          <section class="card section-card">
+            <div class="section-head">
+              <div>
+                <h2>Top Over Time</h2>
+                <p id="top-time-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="top-time-empty" class="empty-state">Load a user to animate the top items over time.</div>
+
+            <div id="top-time-content" class="hidden">
+              <div id="top-time-metrics" class="metric-strip"></div>
+
+              <article class="chart-card graph-fullscreen-target" id="top-time-chart-card">
+                <div class="chart-head chart-head--with-actions">
+                  <div>
+                    <h3 id="top-time-title">Top items over time</h3>
+                    <p id="top-time-frame-label" class="microcopy"></p>
+                  </div>
+
+                  <div class="chart-head-actions">
+                    <button id="top-time-play" class="secondary-button" type="button">Play</button>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="top-time-chart-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="animation-scrubber-row">
+                  <input id="top-time-scrubber" class="animation-scrubber" type="range" min="0" max="0" step="1" value="0" />
+                  <p id="top-time-step-label" class="microcopy">Frame 0 of 0</p>
+                </div>
+
+                <svg id="top-time-chart" class="chart-svg" role="img" aria-label="Animated top items over time"></svg>
+              </article>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="achievers">
+          <section class="card section-card section-card--table">
+            <div class="section-head">
+              <div>
+                <h2>First Achievers</h2>
+                <p id="achiever-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="achievers-empty" class="empty-state">Load a user to see first achievers.</div>
+
+            <div id="achievers-content" class="hidden">
+              <div id="achiever-metrics" class="metric-strip"></div>
+              <div class="table-wrap">
+                <table class="ranking-table">
+                  <thead id="achiever-head"></thead>
+                  <tbody id="achiever-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <section class="page-view hidden" data-view="uniqued">
+          <section class="card section-card section-card--table">
+            <div class="section-head">
+              <div>
+                <h2>Uniqued</h2>
+                <p id="uniqued-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="uniqued-empty" class="empty-state">Load a user to see concentration.</div>
+
+            <div id="uniqued-content" class="hidden">
+              <div id="uniqued-metrics" class="metric-strip"></div>
+              <div class="table-wrap">
+                <table class="ranking-table">
+                  <thead id="uniqued-head"></thead>
+                  <tbody id="uniqued-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="/vendor/d3.min.js?v=20260414-2"></script>
+    <script type="module" src="/js/cloud.js?v=20260513-1"></script>
+    <script type="module" src="/js/app.js?v=20260513-1"></script>
+  </body>
+</html>
