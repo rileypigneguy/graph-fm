@@ -1,24 +1,30 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 
-const ROOT_DIR = process.cwd();
-const PUBLIC_DIR = join(ROOT_DIR, 'public');
+const ROOT_DIR = dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = resolve(ROOT_DIR, 'public');
 const LASTFM_ENDPOINT = 'https://ws.audioscrobbler.com/2.0/';
 const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
+  '.ico': 'image/x-icon',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webp': 'image/webp',
 };
 
-loadEnv(join(ROOT_DIR, '.env'));
+loadEnv(resolve(ROOT_DIR, '.env'));
 
-const PORT = Number.parseInt(process.env.PORT || '3000', 10);
+const PORT = Number(process.env.PORT || '3000');
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65_535) {
+  throw new Error('PORT must be a whole number from 1 to 65535.');
+}
 const HOST = `${process.env.HOST || '127.0.0.1'}`.trim() || '127.0.0.1';
 const API_KEY = `${process.env.API_KEY || ''}`.trim();
 const artistTagCache = new Map();
@@ -59,9 +65,17 @@ function createHttpError(status, message, details) {
 }
 
 function sendJson(response, statusCode, payload) {
+  if (response.destroyed || response.writableEnded) {
+    return;
+  }
+
   response.writeHead(statusCode, {
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
   });
   response.end(JSON.stringify(payload));
 }
@@ -71,20 +85,61 @@ function sendMethodNotAllowed(response, methods) {
     Allow: methods.join(', '),
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json; charset=utf-8',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
   });
   response.end(JSON.stringify({ error: `Use ${methods.join(' or ')} for this endpoint.` }));
 }
 
 function readJsonBody(request) {
+  const contentLength = Number(request.headers?.['content-length'] || 0);
+  if (contentLength > 1024 * 1024) {
+    return Promise.reject(createHttpError(413, 'Request body is too large.'));
+  }
+
+  if (request.body !== undefined) {
+    const bodySize = Buffer.isBuffer(request.body)
+      ? request.body.length
+      : Buffer.byteLength(typeof request.body === 'string'
+        ? request.body
+        : JSON.stringify(request.body) || '');
+    if (bodySize > 1024 * 1024) {
+      return Promise.reject(createHttpError(413, 'Request body is too large.'));
+    }
+
+    if (request.body === null || request.body === '') {
+      return Promise.resolve({});
+    }
+
+    if (typeof request.body === 'object' && !Buffer.isBuffer(request.body)) {
+      return Promise.resolve(request.body);
+    }
+
+    try {
+      return Promise.resolve(JSON.parse(Buffer.isBuffer(request.body)
+        ? request.body.toString('utf8')
+        : `${request.body}`));
+    } catch (error) {
+      return Promise.reject(createHttpError(400, 'Request body must be valid JSON.', error.message));
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
+    let tooLarge = false;
 
     request.on('data', (chunk) => {
+      if (tooLarge) {
+        return;
+      }
+
       size += chunk.length;
       if (size > 1024 * 1024) {
+        tooLarge = true;
+        chunks.length = 0;
         reject(createHttpError(413, 'Request body is too large.'));
-        request.destroy();
         return;
       }
 
@@ -92,6 +147,10 @@ function readJsonBody(request) {
     });
 
     request.on('end', () => {
+      if (tooLarge) {
+        return;
+      }
+
       if (!chunks.length) {
         resolve({});
         return;
@@ -227,8 +286,13 @@ async function callLastFm(params, attempt = 0) {
       headers: {
         Accept: 'application/json',
       },
+      signal: AbortSignal.timeout(15_000),
     });
   } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw createHttpError(504, 'Last.fm took too long to respond. Please try again.');
+    }
+
     throw createHttpError(502, 'Unable to reach Last.fm.', error.message);
   }
 
@@ -510,8 +574,8 @@ function buildScrobbleParams(searchParams) {
   const page = searchParams.get('page');
   if (page) {
     const pageNumber = Number(page);
-    if (!Number.isFinite(pageNumber) || pageNumber < 1) {
-      throw createHttpError(400, 'Page must be a positive integer.');
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+      throw createHttpError(400, 'Page must be a positive whole number.');
     }
 
     params.page = pageNumber;
@@ -519,12 +583,26 @@ function buildScrobbleParams(searchParams) {
 
   const from = searchParams.get('from');
   if (from) {
-    params.from = Number(from);
+    const fromTimestamp = Number(from);
+    if (!Number.isSafeInteger(fromTimestamp) || fromTimestamp <= 0) {
+      throw createHttpError(400, 'From must be a positive Unix timestamp.');
+    }
+
+    params.from = fromTimestamp;
   }
 
   const to = searchParams.get('to');
   if (to) {
-    params.to = Number(to);
+    const toTimestamp = Number(to);
+    if (!Number.isSafeInteger(toTimestamp) || toTimestamp <= 0) {
+      throw createHttpError(400, 'To must be a positive Unix timestamp.');
+    }
+
+    params.to = toTimestamp;
+  }
+
+  if (params.from && params.to && params.from > params.to) {
+    throw createHttpError(400, 'From must be on or before to.');
   }
 
   return params;
@@ -534,6 +612,11 @@ async function handleApiRequest(request, response, url) {
   const { pathname, searchParams } = url;
 
   if (pathname === '/api/health') {
+    if (request.method !== 'GET') {
+      sendMethodNotAllowed(response, ['GET']);
+      return;
+    }
+
     sendJson(response, 200, {
       apiKeyConfigured: Boolean(API_KEY),
       ok: true,
@@ -616,12 +699,21 @@ async function handleApiRequest(request, response, url) {
   throw createHttpError(404, 'API endpoint not found.');
 }
 
-async function serveStatic(pathname, response) {
-  const requestedPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/u, '');
-  const safePath = normalize(requestedPath).replace(/^(\.\.(\/|\\|$))+/, '').replace(/^[/\\]+/u, '');
-  const filePath = join(PUBLIC_DIR, safePath || 'index.html');
+export { handleApiRequest };
 
-  if (!filePath.startsWith(PUBLIC_DIR)) {
+async function serveStatic(pathname, response) {
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch {
+    throw createHttpError(400, 'Request path is not valid URL encoding.');
+  }
+
+  const requestedPath = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^[/\\]+/u, '');
+  const filePath = resolve(PUBLIC_DIR, requestedPath || 'index.html');
+  const safePath = relative(PUBLIC_DIR, filePath);
+
+  if (safePath.startsWith('..') || isAbsolute(safePath)) {
     throw createHttpError(403, 'Forbidden.');
   }
 
@@ -631,14 +723,22 @@ async function serveStatic(pathname, response) {
     response.writeHead(200, {
       'Cache-Control': isLocalAppAsset ? 'no-store' : 'public, max-age=3600',
       'Content-Type': MIME_TYPES[extname(filePath)] || 'application/octet-stream',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
     });
     response.end(file);
   } catch (error) {
     if (error?.code === 'ENOENT' && !extname(safePath)) {
-      const indexFile = await readFile(join(PUBLIC_DIR, 'index.html'));
+      const indexFile = await readFile(resolve(PUBLIC_DIR, 'index.html'));
       response.writeHead(200, {
         'Cache-Control': 'no-store',
         'Content-Type': 'text/html; charset=utf-8',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+        'Referrer-Policy': 'strict-origin-when-cross-origin',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
       });
       response.end(indexFile);
       return;
@@ -648,31 +748,43 @@ async function serveStatic(pathname, response) {
   }
 }
 
-const server = createServer(async (request, response) => {
-  const startedAt = Date.now();
-  try {
-    const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
-    if (url.pathname.startsWith('/api/')) {
-      console.log(`[${new Date().toISOString()}] ${request.method || 'GET'} ${url.pathname}${url.search}`);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const server = createServer(async (request, response) => {
+    const startedAt = Date.now();
+    let requestPath = '/';
+    try {
+      const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`);
+      requestPath = url.pathname;
+      if (url.pathname.startsWith('/api/')) {
+        console.log(`[${new Date().toISOString()}] ${request.method || 'GET'} ${url.pathname}`);
+      }
+
+      if (url.pathname.startsWith('/api/')) {
+        await handleApiRequest(request, response, url);
+        console.log(`[${new Date().toISOString()}] ${url.pathname} completed in ${Date.now() - startedAt}ms`);
+        return;
+      }
+
+      await serveStatic(url.pathname, response);
+    } catch (error) {
+      console.error(`[${new Date().toISOString()}] ${request.method || 'GET'} ${requestPath} failed`, error?.message || error);
+      const status = error?.status || (error?.code === 'ENOENT' ? 404 : 500);
+      sendJson(response, status, {
+        details: error?.details,
+        error: error?.message || 'Unexpected server error.',
+      });
     }
+  });
 
-    if (url.pathname.startsWith('/api/')) {
-      await handleApiRequest(request, response, url);
-      console.log(`[${new Date().toISOString()}] ${url.pathname} completed in ${Date.now() - startedAt}ms`);
-      return;
-    }
+  server.headersTimeout = 10_000;
+  server.requestTimeout = 30_000;
+  server.keepAliveTimeout = 5_000;
+  server.on('error', (error) => {
+    console.error(`Graph FM could not start on ${HOST}:${PORT}: ${error.message}`);
+    process.exitCode = 1;
+  });
 
-    await serveStatic(url.pathname, response);
-  } catch (error) {
-    console.error(`[${new Date().toISOString()}] ${request.method || 'GET'} ${request.url || '/'} failed`, error?.message || error);
-    const status = error?.status || (error?.code === 'ENOENT' ? 404 : 500);
-    sendJson(response, status, {
-      details: error?.details,
-      error: error?.message || 'Unexpected server error.',
-    });
-  }
-});
-
-server.listen(PORT, HOST, () => {
-  console.log(`Graph FM running on http://${HOST}:${PORT}`);
-});
+  server.listen(PORT, HOST, () => {
+    console.log(`Graph FM running on http://${HOST}:${PORT}`);
+  });
+}

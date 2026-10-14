@@ -1,11 +1,12 @@
 const d3 = window.d3;
-const TREEMAP_FONT = 'Inter, Segoe UI, sans-serif';
-const TREEMAP_CANVAS = '#11131c';
-const TREEMAP_INNER_CANVAS = '#0c0e17';
-const TREEMAP_BORDER = '#2f3241';
-const TREEMAP_LABEL = '#edf3ff';
-const TREEMAP_LABEL_SOFT = '#c7c4d7';
-const TREEMAP_LABEL_DARK = '#0f172a';
+const TREEMAP_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const TREEMAP_CANVAS = '#f2efe7';
+const TREEMAP_INNER_CANVAS = '#e8e5dc';
+const TREEMAP_BORDER = '#a6a597';
+const TREEMAP_LABEL = '#25251f';
+const TREEMAP_LABEL_SOFT = '#78796a';
+const TREEMAP_LABEL_DARK = '#25251f';
+const GENRE_COLORS = ['#717b56', '#b98c40', '#6b7f8f', '#906679', '#b75c3b', '#c5432b'];
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
@@ -164,23 +165,22 @@ function formatDeltaLabel(delta) {
 
 export function rankHeatColor(delta, isNew = false) {
   if (isNew) {
-    return '#4cd6ff';
+    return '#b5c0c7';
   }
 
   if (!Number.isFinite(delta) || delta === 0) {
-    return '#c7c4d7';
+    return '#dedbd0';
   }
 
   const amount = clamp(Math.abs(delta) / 30, 0, 1);
-  return delta > 0 ? mixHex('#d8f5ff', '#1fb6e7', amount) : mixHex('#f3ddff', '#8b5cf6', amount);
+  return delta > 0 ? mixHex('#e6e8dd', '#b0b899', amount) : mixHex('#ebdfd7', '#cf9a86', amount);
 }
 
 export function genreColor(name) {
   const hash = stringHash(name);
-  const hue = (hash % 360 + 236) % 360;
-  const saturation = 0.64 + ((hash >>> 8) % 12) / 100;
-  const lightness = 0.68 + ((hash >>> 16) % 8) / 100;
-  return d3.hsl(hue, saturation, lightness).formatHex();
+  const color = GENRE_COLORS[hash % GENRE_COLORS.length];
+  const paperMix = 0.5 + ((hash >>> 8) % 10) / 100;
+  return mixHex(color, TREEMAP_CANVAS, paperMix);
 }
 
 function isRankMovementMode(mode) {
@@ -290,7 +290,7 @@ function renderGenreContents(group, node, dimensions) {
     .attr('fill', (artistNode) =>
       isRankMovementMode(mode)
         ? rankHeatColor(artistNode.data.rankDelta, artistNode.data.isNew)
-        : mixHex(fill, '#ffffff', 0.12),
+        : mixHex(fill, TREEMAP_CANVAS, 0.12),
     )
     .attr('stroke', TREEMAP_BORDER)
     .attr('stroke-width', 1.15)

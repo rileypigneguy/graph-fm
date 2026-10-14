@@ -1,9 +1,12 @@
 {
   "name": "graphfmv2",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Last.fm scrobble explorer with rank movement and genre treemap views.",
+  "description": "A personal listening analytics studio for Last.fm scrobbles.",
   "type": "module",
+  "engines": {
+    "node": ">=20 <23"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",

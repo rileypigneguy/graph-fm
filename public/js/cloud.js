@@ -10,20 +10,23 @@ if (!d3Ref) {
 }
 
 const CLUSTER_COLORS = [
-  '#2563eb',
-  '#f97316',
-  '#14b8a6',
-  '#16a34a',
-  '#e11d48',
-  '#7c3aed',
-  '#0891b2',
-  '#d97706',
-  '#ef4444',
-  '#1d4ed8',
-  '#0f766e',
-  '#c2410c',
+  '#c5432b',
+  '#717b56',
+  '#6b7f8f',
+  '#b98c40',
+  '#906679',
+  '#b75c3b',
+  '#5a756c',
+  '#9a855a',
+  '#6d667a',
+  '#8b9a6d',
+  '#9d6a59',
+  '#607e85',
 ];
-const OTHER_CLUSTER_COLOR = '#64748b';
+const OTHER_CLUSTER_COLOR = '#9b9a8c';
+const CLOUD_PAPER = '#f2efe7';
+const CLOUD_INK = '#25251f';
+const CLOUD_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 const MAX_CLUSTER_LIMIT = 50;
 const MAX_LINKS = 1400;
 const MAX_LINKS_PER_NODE = 7;
@@ -1670,7 +1673,7 @@ function applySelectionStyles() {
 
     nodeSelection
       .attr('opacity', 0.95)
-      .attr('stroke', '#f8fbff')
+      .attr('stroke', CLOUD_PAPER)
       .attr('stroke-width', 1.5);
 
     labelSelection
@@ -1703,7 +1706,7 @@ function applySelectionStyles() {
 
   nodeSelection
     .attr('opacity', (node) => (connectedNodeIds.has(node.id) ? 1 : 0.14))
-    .attr('stroke', (node) => (node.id === selectedArtistId ? '#ffffff' : '#f8fbff'))
+    .attr('stroke', (node) => (node.id === selectedArtistId ? CLOUD_INK : CLOUD_PAPER))
     .attr('stroke-width', (node) => {
       if (node.id === selectedArtistId) {
         return 2.8;
@@ -1771,9 +1774,10 @@ function renderGraph(graph = currentVisibleGraph()) {
     .data(graph.clusters, (cluster) => cluster.key)
     .join('text')
     .attr('fill', (cluster) => cluster.color)
+    .attr('font-family', CLOUD_FONT)
     .attr('font-size', 18)
     .attr('font-weight', 700)
-    .attr('opacity', 0.16)
+    .attr('opacity', 0.34)
     .attr('text-anchor', 'middle')
     .style('cursor', 'pointer')
     .text((cluster) => cluster.name)
@@ -1791,7 +1795,7 @@ function renderGraph(graph = currentVisibleGraph()) {
     .selectAll('line')
     .data(graph.links, (link) => link.id)
     .join('line')
-    .attr('stroke', '#a7c8f3')
+    .attr('stroke', '#78796a')
     .attr('stroke-opacity', (link) => 0.1 + link.normalizedWeight * 0.26)
     .attr('stroke-width', (link) => 0.6 + link.normalizedWeight * 2.2)
     .attr('stroke-linecap', 'round');
@@ -1803,7 +1807,7 @@ function renderGraph(graph = currentVisibleGraph()) {
     .attr('fill', (node) => node.color)
     .attr('opacity', 0.95)
     .attr('r', (node) => node.radius)
-    .attr('stroke', '#f8fbff')
+    .attr('stroke', CLOUD_PAPER)
     .attr('stroke-width', 1.5)
     .style('cursor', 'pointer')
     .on('mouseenter', function handleMouseEnter(event, node) {
@@ -1831,7 +1835,12 @@ function renderGraph(graph = currentVisibleGraph()) {
     .selectAll('text')
     .data(graph.nodes.filter((node) => node.labelVisible), (node) => node.id)
     .join('text')
-    .attr('fill', '#f8fbff')
+    .attr('fill', CLOUD_INK)
+    .attr('font-family', CLOUD_FONT)
+    .attr('paint-order', 'stroke')
+    .attr('stroke', CLOUD_PAPER)
+    .attr('stroke-width', 3)
+    .attr('stroke-linejoin', 'round')
     .attr('font-size', (node) => Math.max(11, Math.min(16, node.radius * 0.78)))
     .attr('font-weight', 600)
     .attr('opacity', (node) => (node.labelVisible ? 0.9 : 0))

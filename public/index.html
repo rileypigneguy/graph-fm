@@ -1,77 +1,103 @@
 <!doctype html>
-<html class="dark" lang="en">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Graph FM | Sonic Architect</title>
-    <meta name="description" content="Load a Last.fm user once, then move through Graph FM analysis pages in one app." />
+    <title>Graph FM — Your listening archive</title>
+    <meta name="description" content="Explore your Last.fm listening with artist, genre, and timeline views in a personal analytics studio." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&family=Material+Symbols+Outlined:wght@300;400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Material+Symbols+Outlined:wght@300;400;500;700&display=swap"
     />
-    <link rel="stylesheet" href="/styles.css?v=20260513-1" />
+    <link rel="stylesheet" href="/styles.css?v=20261014-editorial" />
+    <link rel="stylesheet" href="/editorial.css?v=20261014-editorial" />
   </head>
   <body data-route="input">
     <div class="dashboard-shell">
       <aside class="app-sidebar app-sidebar--nav-only" aria-label="Page navigation">
         <div class="sidebar-brand sidebar-brand--compact">
-          <h2>Graph FM</h2>
-          <p class="sidebar-brand-tag">Sonic Architect</p>
+          <a class="brand-wordmark" href="#input" aria-label="Graph FM collection">GRAPH<br /> FM<span>.</span></a>
+          <p class="sidebar-brand-tag">A listening archive</p>
         </div>
 
         <nav class="sidebar-nav" aria-label="Pages">
           <button class="sidebar-link active" data-route="input" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">input</span>
-            <span class="sidebar-link__label">Input</span>
+            <span class="sidebar-link__number" aria-hidden="true">01</span>
+            <span class="sidebar-link__label">Collection</span>
           </button>
           <button class="sidebar-link" data-route="cloud" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">cloud</span>
-            <span class="sidebar-link__label">Artist Cloud</span>
+            <span class="sidebar-link__number" aria-hidden="true">02</span>
+            <span class="sidebar-link__label">Artist map</span>
           </button>
           <button class="sidebar-link" data-route="rankings" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">bar_chart</span>
-            <span class="sidebar-link__label">Rank Comparison</span>
+            <span class="sidebar-link__number" aria-hidden="true">03</span>
+            <span class="sidebar-link__label">Rankings</span>
           </button>
           <button class="sidebar-link" data-route="treemap" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">grid_view</span>
-            <span class="sidebar-link__label">Genre Treemap</span>
+            <span class="sidebar-link__number" aria-hidden="true">04</span>
+            <span class="sidebar-link__label">Genre map</span>
           </button>
           <button class="sidebar-link" data-route="timeline" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">timeline</span>
-            <span class="sidebar-link__label">Genre Timeline</span>
+            <span class="sidebar-link__number" aria-hidden="true">05</span>
+            <span class="sidebar-link__label">Genre history</span>
           </button>
           <button class="sidebar-link" data-route="top-time" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">monitoring</span>
-            <span class="sidebar-link__label">Top Over Time</span>
+            <span class="sidebar-link__number" aria-hidden="true">06</span>
+            <span class="sidebar-link__label">Chart race</span>
           </button>
           <button class="sidebar-link" data-route="stats" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">insights</span>
-            <span class="sidebar-link__label">Listening Stats</span>
+            <span class="sidebar-link__number" aria-hidden="true">07</span>
+            <span class="sidebar-link__label">Listening log</span>
+          </button>
+          <button class="sidebar-link" data-route="increment" type="button">
+            <span class="sidebar-link__number" aria-hidden="true">08</span>
+            <span class="sidebar-link__label">Play counts</span>
           </button>
           <button class="sidebar-link" data-route="achievers" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">social_leaderboard</span>
-            <span class="sidebar-link__label">First Achievers</span>
+            <span class="sidebar-link__number" aria-hidden="true">09</span>
+            <span class="sidebar-link__label">Milestones</span>
           </button>
           <button class="sidebar-link" data-route="uniqued" type="button">
-            <span class="material-symbols-outlined sidebar-link__icon" aria-hidden="true">scatter_plot</span>
-            <span class="sidebar-link__label">Uniqued</span>
+            <span class="sidebar-link__number" aria-hidden="true">10</span>
+            <span class="sidebar-link__label">Repeat share</span>
           </button>
         </nav>
+        <div class="sidebar-colophon">
+          <span class="colophon-disc" aria-hidden="true"></span>
+          <p>Scrobbled. Filed.<br />Played again.</p>
+          <span class="sidebar-colophon__note">Load a collection to explore.</span>
+        </div>
       </aside>
 
       <main class="app-main">
+        <div class="edition-bar" aria-hidden="true">
+          <span>Personal listening archive</span>
+          <span>Last.fm &rarr; Graph FM</span>
+        </div>
         <header class="app-meta-shell card" aria-live="polite">
           <div class="page-hero-copy">
             <div class="hero-title-row">
               <div id="profile-avatar" class="profile-avatar">GF</div>
               <div class="page-heading">
-                <p id="page-eyebrow" class="eyebrow">Input User</p>
-                <h1 id="page-title">Enter Username</h1>
+                <p id="page-eyebrow" class="eyebrow">01 / The collection</p>
+                <h1 id="page-title">You are<br />what you play.</h1>
                 <p id="page-description" class="microcopy"></p>
               </div>
             </div>
+          </div>
+
+          <div class="record-print" aria-hidden="true">
+            <div class="record-disc"><span></span></div>
+            <div class="record-cover">
+              <div class="record-cover__top"><span>GRAPH FM</span><span>NO. 001</span></div>
+              <span class="record-cover__title">YOUR<br />SIDE A.</span>
+              <span class="record-cover__star">✳</span>
+              <div class="record-cover__bottom"><span>A PERSONAL<br />PRESSING</span><span>33⅓<br />RPM</span></div>
+            </div>
+            <span class="record-caption">A record of the records you play.</span>
           </div>
 
           <div class="hero-metrics">
@@ -134,6 +160,14 @@
                   pattern="\d{2}/\d{2}/\d{4}"
                 />
               </label>
+
+              <div class="range-presets" aria-label="Quick date ranges">
+                <button class="ghost-button range-preset" type="button" data-range-days="30">30d</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="90">90d</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="180">180d</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="365">365d</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="all">All</button>
+              </div>
             </div>
 
             <div class="filter-group filters-rankings">
@@ -282,6 +316,18 @@
               </label>
             </div>
 
+            <div class="filter-group filters-increment">
+              <label class="compact-field">
+                <span>Increment</span>
+                <input id="increment-size" type="number" min="1" step="1" value="100" />
+              </label>
+
+              <label class="checkbox-row toolbar-checkbox">
+                <input id="increment-include-zero" type="checkbox" checked />
+                <span>Include 0</span>
+              </label>
+            </div>
+
             <div class="filter-group filters-uniqued">
               <label class="compact-field">
                 <span>Mode</span>
@@ -369,34 +415,43 @@
         <section class="page-view" data-view="input">
           <div class="page-grid page-grid--input">
             <section class="card section-card input-card">
+              <div class="input-card__intro">
+                <div>
+                  <p class="eyebrow">Side A / Start here</p>
+                  <h2>Drop the needle.</h2>
+                  <p class="body-copy">Bring your Last.fm collection in. See what&rsquo;s been on repeat.</p>
+                </div>
+              </div>
               <form id="loader-form" class="sidebar-form input-form" novalidate>
+                <div class="import-row">
                 <label class="field username-field">
-                  <span>Username</span>
+                  <span>Last.fm username</span>
                   <div class="field-shell">
                     <span class="material-symbols-outlined field-icon" aria-hidden="true">person</span>
                     <input
                       id="username-input"
                       name="username"
-                      placeholder="Enter username"
+                      placeholder="Your username"
                       spellcheck="false"
                       autocapitalize="none"
                       autocomplete="off"
+                      aria-describedby="loader-status"
                     />
                   </div>
                 </label>
-
-                <div class="action-cluster input-actions">
                   <button class="primary-button input-action-button" id="load-api" type="submit">
-                    <span class="material-symbols-outlined button-icon" aria-hidden="true">sync</span>
-                    <span class="button-text">Load from API</span>
+                    <span class="button-text">Open collection</span>
+                    <span class="button-arrow" aria-hidden="true">↗</span>
                   </button>
+                </div>
+                <div class="action-cluster input-actions" aria-label="Collection actions">
                   <button class="secondary-button input-action-button" id="update-api" type="button">
                     <span class="material-symbols-outlined button-icon" aria-hidden="true">update</span>
-                    <span class="button-text">Update from API</span>
+                    <span class="button-text">Refresh history</span>
                   </button>
                   <button class="secondary-button input-action-button" id="load-saved" type="button">
                     <span class="material-symbols-outlined button-icon" aria-hidden="true">history</span>
-                    <span class="button-text">Restore saved</span>
+                    <span class="button-text">Restore snapshot</span>
                   </button>
                   <button class="secondary-button input-action-button" id="save-browser" type="button">
                     <span class="material-symbols-outlined button-icon" aria-hidden="true">save</span>
@@ -404,13 +459,13 @@
                   </button>
                   <button class="ghost-button input-action-button" id="delete-current" type="button">
                     <span class="material-symbols-outlined button-icon" aria-hidden="true">delete</span>
-                    <span class="button-text">Delete saved</span>
+                    <span class="button-text">Delete snapshot</span>
                   </button>
                 </div>
 
                 <label class="checkbox-row toolbar-checkbox">
                   <input id="save-after-load" type="checkbox" checked />
-                  <span>Save after load</span>
+                  <span>Keep a snapshot in this browser</span>
                 </label>
               </form>
 
@@ -427,11 +482,28 @@
               </div>
 
               <div class="input-status-stack">
-                <p id="loader-status" class="status-line info">Enter a username.</p>
+                <p id="loader-status" class="status-line info" role="status" aria-live="polite" aria-atomic="true">Enter a username.</p>
                 <p id="saved-lookup" class="saved-lookup"></p>
               </div>
             </section>
           </div>
+          <aside class="input-benefits" aria-label="Inside your archive">
+            <p class="eyebrow">The tracklist</p>
+            <h2>More than<br /> a play count.</h2>
+            <article>
+              <span>01</span>
+              <div><h3>The usual suspects</h3><p>The artists and records you keep coming back to.</p></div>
+            </article>
+            <article>
+              <span>02</span>
+              <div><h3>The changing seasons</h3><p>Follow your genres, favourites, and listening habits over time.</p></div>
+            </article>
+            <article>
+              <span>03</span>
+              <div><h3>Your own liner notes</h3><p>Save your collection here and return whenever the mood hits.</p></div>
+            </article>
+            <p class="archive-footnote">Made from your scrobbles.<br />Best explored with the music on.</p>
+          </aside>
         </section>
 
         <section class="page-view hidden" data-view="cloud">
@@ -443,7 +515,7 @@
 
             <div class="section-head">
               <div>
-                <h2>Artist Cloud</h2>
+                <h2>A neighbourhood of artists</h2>
                 <p id="cloud-summary" class="body-copy">
                   Bubble size follows playcount. Color groups artists by their strongest shared tag communities.
                 </p>
@@ -477,7 +549,7 @@
               </div>
             </div>
 
-            <p class="status-line info" id="cloud-status">Load a user to build the cloud.</p>
+            <p class="status-line info" id="cloud-status" aria-live="polite" aria-atomic="true"></p>
 
             <div id="cloud-empty" class="empty-state">
               Load a user to see the cloud.
@@ -540,7 +612,7 @@
           <section class="card section-card section-card--table">
             <div class="section-head">
               <div>
-                <h2>Rank Comparison</h2>
+                <h2>Then &amp; now</h2>
                 <p id="rank-summary" class="body-copy"></p>
               </div>
             </div>
@@ -555,6 +627,19 @@
                   <tbody id="rank-body"></tbody>
                 </table>
               </div>
+              <article class="chart-card graph-fullscreen-target" id="rank-growth-chart-card">
+                <div class="chart-head chart-head--with-actions">
+                  <div>
+                    <h3>Scrobble Growth by Rank</h3>
+                    <p id="rank-growth-summary" class="microcopy"></p>
+                  </div>
+                  <button class="graph-fullscreen-button" data-fullscreen-target="rank-growth-chart-card" type="button">
+                    <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                    <span class="graph-fullscreen-button__label">Full screen</span>
+                  </button>
+                </div>
+                <svg id="rank-growth-chart" class="chart-svg" role="img" aria-label="Scrobble growth by rank position"></svg>
+              </article>
             </div>
           </section>
         </section>
@@ -563,7 +648,7 @@
           <section class="card section-card">
             <div class="section-head">
               <div>
-                <h2>Genre Treemap</h2>
+                <h2>Filed by genre</h2>
                 <p id="treemap-summary" class="body-copy"></p>
               </div>
             </div>
@@ -598,7 +683,7 @@
           <section class="card section-card">
             <div class="section-head">
               <div>
-                <h2>Genre Timeline</h2>
+                <h2>Your genre timeline</h2>
                 <p id="timeline-summary" class="body-copy"></p>
               </div>
             </div>
@@ -679,7 +764,7 @@
           <section class="card section-card">
             <div class="section-head">
               <div>
-                <h2>Listening Stats</h2>
+                <h2>Plays &amp; discoveries</h2>
               </div>
             </div>
 
@@ -720,7 +805,7 @@
           <section class="card section-card">
             <div class="section-head">
               <div>
-                <h2>Top Over Time</h2>
+                <h2>The favourites, frame by frame</h2>
                 <p id="top-time-summary" class="body-copy"></p>
               </div>
             </div>
@@ -761,7 +846,7 @@
           <section class="card section-card section-card--table">
             <div class="section-head">
               <div>
-                <h2>First Achievers</h2>
+                <h2>First past the milestone</h2>
                 <p id="achiever-summary" class="body-copy"></p>
               </div>
             </div>
@@ -780,11 +865,31 @@
           </section>
         </section>
 
+        <section class="page-view hidden" data-view="increment">
+          <section class="card section-card section-card--table">
+            <div class="section-head">
+              <div>
+                <h2>Play-count bands</h2>
+                <p id="increment-summary" class="body-copy"></p>
+              </div>
+            </div>
+
+            <div id="increment-empty" class="empty-state">Load a user to see increment analysis.</div>
+
+            <div id="increment-content" class="hidden">
+              <div id="increment-metrics" class="metric-strip"></div>
+              <article class="chart-card">
+                <svg id="increment-chart" class="chart-svg" role="img" aria-label="Artists by scrobble-count increment"></svg>
+              </article>
+            </div>
+          </section>
+        </section>
+
         <section class="page-view hidden" data-view="uniqued">
           <section class="card section-card section-card--table">
             <div class="section-head">
               <div>
-                <h2>Uniqued</h2>
+                <h2>Your repeat share</h2>
                 <p id="uniqued-summary" class="body-copy"></p>
               </div>
             </div>
@@ -802,11 +907,16 @@
             </div>
           </section>
         </section>
+        <footer class="archive-footer">
+          <span>GRAPH FM / NO. 001</span>
+          <span>For the record.</span>
+          <span>Last.fm listening archive</span>
+        </footer>
       </main>
     </div>
 
     <script src="/vendor/d3.min.js?v=20260414-2"></script>
-    <script type="module" src="/js/cloud.js?v=20260513-1"></script>
-    <script type="module" src="/js/app.js?v=20260513-1"></script>
+    <script type="module" src="/js/cloud.js?v=20261014-editorial"></script>
+    <script type="module" src="/js/app.js?v=20261014-editorial"></script>
   </body>
 </html>

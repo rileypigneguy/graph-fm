@@ -866,6 +866,7 @@ button:disabled {
   flex-wrap: wrap;
   gap: 14px 16px;
   align-items: flex-end;
+  min-width: 0;
 }
 
 .filter-group {
@@ -873,11 +874,34 @@ button:disabled {
   flex-wrap: wrap;
   gap: 14px;
   width: auto;
+  min-width: 0;
 }
 
 .filter-group .compact-field {
   flex: 1 1 180px;
   min-width: 160px;
+}
+
+.filters-shared-range {
+  flex: 1 1 520px;
+  align-items: flex-end;
+}
+
+.range-presets {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: min(100%, 250px);
+}
+
+.range-preset {
+  flex: 1 1 58px;
+  min-width: 58px;
+  min-height: 42px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  font-size: 0.78rem;
 }
 
 .filters-cloud {
@@ -898,12 +922,15 @@ body[data-route='top-time'] .filters-shared-range,
 body[data-route='top-time'] .filters-top-time,
 body[data-route='stats'] .filters-shared-range,
 body[data-route='stats'] .filters-stats,
+body[data-route='increment'] .filters-shared-range,
+body[data-route='increment'] .filters-increment,
 body[data-route='achievers'] .filters-shared-range,
 body[data-route='achievers'] .filters-achievers,
 body[data-route='uniqued'] .filters-uniqued {
   display: flex;
 }
 
+body[data-route='increment'] .filters-shared-range .filter-control--start,
 body[data-route='achievers'] .filters-shared-range .filter-control--start {
   display: none;
 }
@@ -1525,7 +1552,17 @@ body[data-route='achievers'] .filters-shared-range .filter-control--start {
 
 .chart-svg {
   width: 100%;
+  max-width: 100%;
   display: block;
+}
+
+#top-time-chart-card {
+  min-width: 0;
+  overflow: hidden;
+}
+
+#top-time-chart {
+  min-height: 440px;
 }
 
 .graph-fullscreen-target:fullscreen,
@@ -2028,9 +2065,27 @@ body[data-route='achievers'] .filters-shared-range .filter-control--start {
   }
 
   .animation-scrubber-row,
+  .filters-shared-range,
+  .range-presets,
   .chart-head-actions {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .filter-group .compact-field,
+  .range-presets,
+  .range-preset {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .range-presets {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .range-preset {
+    padding-inline: 6px;
   }
 
   .input-actions > *,

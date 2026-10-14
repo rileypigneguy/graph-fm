@@ -561,6 +561,8 @@ export function buildComparison(dataset, startTimestamp, finishTimestamp, type =
     const period = periodByKey.get(finish.key) || null;
     const inferredStartRank = start?.rank || finishUniverseSize;
     const isGenre = `${type}`.toLowerCase() === 'genre';
+    const startCount = start?.count || 0;
+    const playDelta = finish.count - startCount;
 
     return {
       artistCount: isGenre ? finish.artistKeys?.size || 0 : null,
@@ -571,14 +573,33 @@ export function buildComparison(dataset, startTimestamp, finishTimestamp, type =
       key: finish.key,
       label: finish.label,
       periodCount: period?.count || 0,
-      playDelta: finish.count - (start?.count || 0),
+      playDelta,
       rankDelta: inferredStartRank - finish.rank,
       secondary: finish.secondary,
-      startCount: start?.count || 0,
+      scrobblePercentIncrease: startCount > 0 ? (playDelta / startCount) * 100 : Number.NEGATIVE_INFINITY,
+      startCount,
       startRank: start?.rank || null,
       startRankForDelta: inferredStartRank,
     };
   });
+  const rankGrowthRows = [];
+  const rankGrowthLimit = Math.min(500, startCounts.length, finishCounts.length);
+  for (let index = 0; index < rankGrowthLimit; index += 1) {
+    const start = startCounts[index];
+    const finish = finishCounts[index];
+    if (!start || !finish || start.count < 10) {
+      break;
+    }
+
+    rankGrowthRows.push({
+      finishCount: finish.count,
+      finishLabel: finish.label,
+      percentIncrease: ((finish.count - start.count) / start.count) * 100,
+      rank: index + 1,
+      startCount: start.count,
+      startLabel: start.label,
+    });
+  }
 
   return {
     activeItems: finishCounts.length,
@@ -586,6 +607,7 @@ export function buildComparison(dataset, startTimestamp, finishTimestamp, type =
     finishTotalPlays: sumCounts(finishCounts),
     periodTotalPlays: sumCounts(periodCounts),
     playsAddedInRange: sumCounts(finishCounts) - sumCounts(startCounts),
+    rankGrowthRows,
     rows,
     startSnapshot: { timestamp: startTimestamp },
     startTotalPlays: sumCounts(startCounts),
@@ -660,18 +682,18 @@ export function buildTreemapTree(periodData, artistTagsByKey, options = {}) {
 
 function createGenrePalette(keys) {
   const palette = [
-    '#4b71ff',
-    '#18b6a5',
-    '#f97316',
-    '#f43f5e',
-    '#8b5cf6',
-    '#f59e0b',
-    '#14b8a6',
-    '#22c55e',
-    '#ef4444',
-    '#38bdf8',
-    '#f472b6',
-    '#a3e635',
+    '#c5432b',
+    '#717b56',
+    '#b98c40',
+    '#6b7f8f',
+    '#906679',
+    '#b75c3b',
+    '#44766b',
+    '#8b9162',
+    '#9a4f43',
+    '#8d9fac',
+    '#aa897c',
+    '#a8a172',
   ];
 
   return Object.fromEntries(keys.map((key, index) => [key, palette[index % palette.length]]));
@@ -1176,7 +1198,7 @@ export function buildGenreTimeline(dataset, period = 'month', topCount = 10, sta
   const cumulativeRows = normalizeTimelineRows(cumulativeSeries.rows, keys);
   const rollingRows = normalizeTimelineRows(rollingSeries.rows, keys);
   const colors = createGenrePalette(keys);
-  colors.Other = '#5f6d84';
+  colors.Other = '#999b89';
 
   return {
     colors,
@@ -1344,11 +1366,11 @@ export function averageChange(rows) {
 
 export function metricSeries(periodBuckets) {
   return [
-    { color: '#4b71ff', key: 'scrobbles', label: 'Scrobbles', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.scrobbles })) },
-    { color: '#18b6a5', key: 'uniqueArtists', label: 'Unique artists', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueArtists })) },
-    { color: '#f59e0b', key: 'uniqueAlbums', label: 'Unique albums', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueAlbums })) },
-    { color: '#f43f5e', key: 'uniqueTracks', label: 'Unique tracks', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueTracks })) },
-    { color: '#8b5cf6', key: 'uniqueGenres', label: 'Unique genres', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueGenres })) },
+    { color: '#c5432b', key: 'scrobbles', label: 'Scrobbles', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.scrobbles })) },
+    { color: '#717b56', key: 'uniqueArtists', label: 'Unique artists', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueArtists })) },
+    { color: '#b98c40', key: 'uniqueAlbums', label: 'Unique albums', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueAlbums })) },
+    { color: '#6b7f8f', key: 'uniqueTracks', label: 'Unique tracks', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueTracks })) },
+    { color: '#906679', key: 'uniqueGenres', label: 'Unique genres', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueGenres })) },
   ];
 }
 
