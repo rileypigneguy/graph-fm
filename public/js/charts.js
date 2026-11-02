@@ -348,7 +348,7 @@ function attachRankGrowthHover(chart, options) {
           { color: CHART_FALLBACK, text: `Increase: ${percent}` },
           { color: CHART_TEXT_SOFT, text: `${point.startLabel}: ${formatter(point.startCount)} old` },
           { color: CHART_TEXT, text: `${point.finishLabel}: ${formatter(point.finishCount)} current` },
-          { color: delta >= 0 ? '#717b56' : CHART_FALLBACK, text: `Change: ${delta >= 0 ? '+' : ''}${formatter(delta)}` },
+          { color: delta >= 0 ? '#19803b' : '#d9362b', text: `Change: ${delta >= 0 ? '+' : ''}${formatter(delta)}` },
         ],
         pointerX: guideX,
         pointerY,

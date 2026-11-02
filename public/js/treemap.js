@@ -173,7 +173,7 @@ export function rankHeatColor(delta, isNew = false) {
   }
 
   const amount = clamp(Math.abs(delta) / 30, 0, 1);
-  return delta > 0 ? mixHex('#e6e8dd', '#b0b899', amount) : mixHex('#ebdfd7', '#cf9a86', amount);
+  return delta > 0 ? mixHex('#ddf3e3', '#55b96a', amount) : mixHex('#fce1dc', '#ed7565', amount);
 }
 
 export function genreColor(name) {
