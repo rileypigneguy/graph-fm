@@ -28,7 +28,7 @@ npm start               # opens on http://127.0.0.1:3000
 
 ## History
 
-This is the third version. The first, a Python and Streamlit app, is at [graph.fm](https://github.com/rileypigneguy/graph.fm).
+This is the third version. The first, a Python and Streamlit app, is at [graph-fm-v1-streamlit](https://github.com/rileypigneguy/graph-fm-v1-streamlit).
 
 ## Deploy and privacy
 
