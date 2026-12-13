@@ -1,34 +1,35 @@
 # Graph FM
 
-Graph FM turns a Last.fm listening history into an interactive analytics studio. Explore artist and genre rankings, listening trends, milestones, and artist connections from one saved snapshot.
+Graph FM turns a Last.fm listening history into an interactive analytics studio. Enter a Last.fm username and explore artist and genre rankings, listening trends over time, milestones and the connections between artists.
 
-## Requirements
+**Live demo:** [graph-fm.vercel.app](https://graph-fm.vercel.app)
 
-- Node.js 20.x or 22.x
-- A Last.fm API key
+## Features
 
-## Run locally
+- Artist and genre rankings, with movement shown between periods
+- Listening trends and milestones over a chosen date range
+- An artist connection cloud built from Last.fm tags
+- Snapshots saved in the browser with IndexedDB, so nothing is stored on the server
 
-1. Copy `.env.example` to `.env` and add your Last.fm API key.
-2. Install dependencies with `npm install`.
-3. Start the app with `npm start`.
-4. Open the local address printed by the server. The default is `http://127.0.0.1:3000`.
+## Tech
 
-Set `PORT` or `HOST` in `.env` to change the address. The default host is loopback, so the app is available only on the computer running it.
+- Frontend: plain JavaScript, HTML and CSS, with D3 for the charts
+- Backend: a small Node.js server locally, and Vercel Functions in production, which keep the Last.fm API key server-side
 
-## Deploy to Vercel
+## Run it locally
 
-The frontend is served from `public/`, and the Last.fm API is handled by a Vercel Function in `api/`. Add `API_KEY` as a Production environment variable in the Vercel project before deploying. Keep it server-side; do not add it to frontend files or commit it.
+Requirements: Node.js 20 or 22, and a free [Last.fm API key](https://www.last.fm/api/account/create).
 
-The API does not have user sign-in. Enable Vercel access protection before sharing the deployment publicly, especially because requests to the API use the configured Last.fm key.
+```bash
+cp .env.example .env    # add your Last.fm API key
+npm install
+npm start               # opens on http://127.0.0.1:3000
+```
 
-## Data and privacy
+## History
 
-Graph FM requests Last.fm data through the local Node server. Listening snapshots and artist tags are saved in the browser with IndexedDB; the server does not keep a dataset. Request logs include the HTTP method and route, but omit query parameters such as usernames and dates. Keep the API key in `.env`, which is ignored by Git.
+This is the third version. The first, a Python and Streamlit app, is at [graph.fm](https://github.com/rileypigneguy/graph.fm).
 
-The server has no user sign-in. Keep it on loopback for personal use. If you expose it through a network or host it publicly, put it behind HTTPS and access controls first.
+## Deploy and privacy
 
-## Commands
-
-- `npm start` — run the app
-- `npm run check` — check the server file for syntax errors
+In production the frontend is served from `public/` and Last.fm requests go through the Vercel Functions in `api/`. Set `API_KEY` as a server-side environment variable in Vercel; it is never sent to the browser or committed. Listening snapshots stay in the visitor's browser, and request logs leave out usernames and dates.
