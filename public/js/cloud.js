@@ -1,3 +1,4 @@
+import { artistUrl } from './lastfm.js?v=20261235';
 import { dateInputToEndTimestamp, timestampToDateInput, tracksInWindow } from './analytics.js';
 import { getArtistCloud, getDataset, saveArtistCloud } from './storage.js';
 import { applyGenreCorrection } from './corrections.js';
@@ -649,15 +650,6 @@ function normalizeArtistTags(artist) {
   }));
 }
 
-function lastFmArtistUrl(name) {
-  const normalizedName = normalizeLabel(name, '');
-  if (!normalizedName) {
-    return '';
-  }
-
-  return `https://www.last.fm/music/${encodeURIComponent(normalizedName)}`;
-}
-
 function buildCloudPayloadFromDataset(dataset, options = {}) {
   const rawTracks = Array.isArray(dataset?.tracks) ? dataset.tracks : [];
   if (!rawTracks.length) {
@@ -694,7 +686,7 @@ function buildCloudPayloadFromDataset(dataset, options = {}) {
       playcount: 1,
       primaryTag: normalizeLabel(record?.genre || record?.primaryTag || tags[0]?.name, 'Untagged'),
       tags,
-      url: lastFmArtistUrl(artistName),
+      url: artistUrl(artistName),
     });
   }
 
@@ -1587,7 +1579,7 @@ function renderSelectionPanel() {
   }
 
   if (elements.cloudSelectionLink) {
-    const url = node.url || lastFmArtistUrl(node.name);
+    const url = node.url || artistUrl(node.name);
     if (url) {
       elements.cloudSelectionLink.href = url;
       elements.cloudSelectionLink.classList.remove('hidden');
