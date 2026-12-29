@@ -275,6 +275,18 @@ body[data-route='input'] :is(.view-head, .filters-panel) {
   min-width: 0;
 }
 
+/* Last.fm credit for using their API. Keep it on every page. */
+.site-credit {
+  padding: 16px var(--gutter);
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.9rem;
+}
+
+.site-credit a {
+  color: var(--ink);
+}
+
 /* Landing */
 
 body[data-route='input'] .app-main {
