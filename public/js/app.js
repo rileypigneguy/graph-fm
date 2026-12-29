@@ -997,7 +997,7 @@ function renderOverview() {
     button.setAttribute('aria-pressed', `${button.dataset.homeRange === state.homeRange}`);
   }
 
-  // Start the rolling window early so the left edge isn't an artificial ramp from zero.
+  // Only draw full rolling windows, so the left edge isn't an artificial ramp from zero.
   const longView = latest - start > 500 * DAY_SECONDS;
   const timeline = buildGenreTimeline(
     state.dataset,
@@ -1007,7 +1007,8 @@ function renderOverview() {
     latest,
   );
   if (timeline) {
-    timeline.rollingCounts = timeline.rollingCounts.filter((row) => row.date.getTime() >= start * 1000);
+    const from = longView ? Math.max(start, first + 90 * DAY_SECONDS) : start;
+    timeline.rollingCounts = timeline.rollingCounts.filter((row) => row.date.getTime() >= from * 1000);
   }
   const colors = renderGenreStream(elements.homeStream, timeline, formatNumber, homeColors);
   homeColors = colors;

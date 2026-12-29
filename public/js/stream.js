@@ -212,7 +212,7 @@ export function renderGenreStream(container, timeline, formatNumber, previousCol
     let best = null;
     band.forEach((point, index) => {
       const px = x(point.data.date);
-      const reachPoints = Math.ceil((band.key.length * 9) / (width / band.length) / 2);
+      const reachPoints = Math.ceil((band.key.length * 16) / (width / band.length) / 2);
       const under = band.slice(Math.max(0, index - reachPoints), index + reachPoints + 1);
       const top = d3.max(under, (item) => y(item[1]));
       const bottom = d3.min(under, (item) => y(item[0]));
