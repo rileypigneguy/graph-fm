@@ -16,7 +16,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=close,close_fullscreen,open_in_full&display=block"
     />
-    <link rel="stylesheet" href="/styles.css?v=20261230" />
+    <link rel="stylesheet" href="/styles.css?v=20261231" />
   </head>
   <body data-route="input" data-boot>
     <header class="masthead">
@@ -307,18 +307,18 @@
 
           <div class="loader-feedback">
             <div id="progress-shell" class="progress-shell hidden">
-              <ol id="load-steps" class="load-steps">
-                <li data-step="plays">
-                  <strong>1. Get your plays</strong>
+              <ul id="load-parts" class="load-parts">
+                <li data-part="plays">
+                  <strong>Plays</strong>
                   <span class="load-count"></span>
                   <div class="progress-bar" role="progressbar" aria-label="Plays" aria-valuemin="0" aria-valuemax="100"><i></i></div>
                 </li>
-                <li data-step="genres">
-                  <strong>2. Find their genres</strong>
+                <li data-part="genres">
+                  <strong>Genres</strong>
                   <span class="load-count"></span>
                   <div class="progress-bar" role="progressbar" aria-label="Genres" aria-valuemin="0" aria-valuemax="100"><i></i></div>
                 </li>
-              </ol>
+              </ul>
               <p id="progress-label"></p>
             </div>
             <p id="loader-status" class="status-line info" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -335,6 +335,7 @@
               </div>
             </div>
             <div id="home-stream" class="home-stream"></div>
+            <div id="home-legend" class="legend-row home-legend"></div>
             <div class="home-tops">
               <section><h2>Artists</h2><ol id="home-artists" class="top-list"></ol></section>
               <section><h2>Albums</h2><ol id="home-albums" class="top-list"></ol></section>
@@ -661,7 +662,7 @@
     </main>
 
     <script src="/vendor/d3.min.js?v=20260414-2"></script>
-    <script type="module" src="/js/cloud.js?v=20261230"></script>
-    <script type="module" src="/js/app.js?v=20261230"></script>
+    <script type="module" src="/js/cloud.js?v=20261231"></script>
+    <script type="module" src="/js/app.js?v=20261231"></script>
   </body>
 </html>

@@ -404,7 +404,7 @@ body[data-route='input'] .app-main {
   color: var(--ink-soft);
 }
 
-.load-steps {
+.load-parts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 28px;
@@ -414,16 +414,11 @@ body[data-route='input'] .app-main {
   font-variant-numeric: tabular-nums;
 }
 
-.load-steps li {
+.load-parts li {
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 8px 12px;
-}
-
-.load-steps li[data-state='next'] :is(strong, .load-count) {
-  color: var(--ink-soft);
-  font-weight: 400;
 }
 
 .progress-bar {
@@ -439,7 +434,7 @@ body[data-route='input'] .app-main {
   background: var(--needle);
 }
 
-.load-steps li[data-state='done'] .progress-bar i {
+.load-parts li[data-done] .progress-bar i {
   background: var(--ink);
 }
 
@@ -588,6 +583,12 @@ body[data-route='input'] .app-main {
   gap: 8px;
 }
 
+.stream-tip .stream-tip-current {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 0 0 4px #ffffff;
+}
+
 .stream-tip i {
   height: 10px;
 }
@@ -599,6 +600,10 @@ body[data-route='input'] .app-main {
 .stream-tip em {
   font-style: normal;
   font-variant-numeric: tabular-nums;
+}
+
+.home-legend {
+  padding: 12px var(--gutter) 0;
 }
 
 .home-tops {
@@ -1137,7 +1142,7 @@ input[type='range'] {
     padding-top: 22px;
   }
 
-  .load-steps {
+  .load-parts {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -1,9 +1,7 @@
-import { SERIES_COLORS } from './analytics.js?v=20261230';
+import { SERIES_COLORS, SERIES_TINTS } from './analytics.js?v=20261231';
 
 const d3 = window.d3;
 const OTHER_COLOR = '#c9ced4';
-const PALE_BANDS = ['#eff1f3', '#f5f6f7'];
-const GREY_BANDS = ['#c6cbd2', '#d6dade'];
 const DEMO_GENRES = ['shoegaze', 'hip-hop', 'jazz', 'techno', 'folk', 'pop', 'ambient', 'soul'];
 const DEMO_POINTS = 64;
 // Biggest band in the middle, the rest outward.
@@ -44,14 +42,13 @@ function demoParams(seed) {
 
 /**
  * The landing page wave. Every username bends it into a different shape. While
- * a history loads, the plays step draws it in grey from the left and the
- * genres step colours it in, with bands named after what has arrived so far.
+ * a history loads, full colour sweeps over a lighter tint of itself from the
+ * left, and the bands are named after the genres found so far.
  */
 export function createSignal(container) {
   let shape = demoParams('');
   let params = shape;
-  let stage = 'idle';
-  let bandKind = 'idle';
+  let loading = false;
   let bands = DEMO_GENRES.map((label, index) => ({ label, weight: shape[index][0] }));
   let pending = null;
   let changedAt = 0;
@@ -60,22 +57,16 @@ export function createSignal(container) {
   let clock = 0;
   let lastTime = 0;
   let size = { height: 0, width: 0 };
-  let progress = { colour: 1, grey: 1 };
+  let progress = 1;
   let labelEase = 1;
   let fadeStep = 1;
   const labels = DEMO_GENRES.map((text) => ({ alpha: 1, at: DEMO_POINTS / 2, text }));
 
   const svg = d3.select(container).append('svg');
-  const clips = Object.fromEntries(
-    ['grey', 'colour'].map((name) => [
-      name,
-      svg.append('clipPath').attr('id', `signal-${name}`).append('rect').attr('x', 0).attr('y', 0),
-    ]),
-  );
-  const pale = svg.append('g');
-  const grey = svg.append('g').attr('clip-path', 'url(#signal-grey)');
+  const clip = svg.append('clipPath').attr('id', 'signal-clip').append('rect').attr('x', 0).attr('y', 0);
+  const tint = svg.append('g');
   const names = svg.append('g').attr('fill', '#14161a');
-  const colour = svg.append('g').attr('clip-path', 'url(#signal-colour)');
+  const colour = svg.append('g').attr('clip-path', 'url(#signal-clip)');
 
   function draw() {
     const { height, width } = size;
@@ -98,8 +89,7 @@ export function createSignal(container) {
     const area = d3.area((_, index) => x(index), (point) => y(point[0]), (point) => y(point[1])).curve(d3.curveBasis);
 
     for (const [layer, fill] of [
-      [pale, (_, index) => PALE_BANDS[index % 2]],
-      [grey, (_, index) => GREY_BANDS[index % 2]],
+      [tint, (_, index) => SERIES_TINTS[index]],
       [colour, (_, index) => SERIES_COLORS[index]],
     ]) {
       layer.selectAll('path').data(series).join('path').attr('fill', fill).attr('d', area);
@@ -167,16 +157,14 @@ export function createSignal(container) {
     colour.selectAll('text').attr('fill', (label) => label.fill);
   }
 
-  function syncClips() {
-    for (const [name, rect] of Object.entries(clips)) {
-      rect.attr('height', size.height).attr('width', size.width * progress[name]);
-    }
+  function syncClip() {
+    clip.attr('height', size.height).attr('width', size.width * progress);
   }
 
   function measure() {
     size = { height: container.clientHeight, width: container.clientWidth };
     svg.attr('viewBox', `0 0 ${size.width} ${size.height}`);
-    syncClips();
+    syncClip();
     draw();
   }
 
@@ -199,12 +187,12 @@ export function createSignal(container) {
     if (!pending) {
       return;
     }
-    const { items, kind } = pending;
+    const items = pending;
     pending = null;
     changedAt = window.performance.now();
 
     // A name stays in its band for as long as it stays in the top eight.
-    const next = kind === bandKind ? [...bands] : DEMO_GENRES.map(() => null);
+    const next = [...bands];
     const byLabel = new Map(items.map((item) => [item.label, item]));
     for (const [index, band] of next.entries()) {
       next[index] = band && byLabel.has(band.key) ? { ...band, weight: byLabel.get(band.key).weight } : null;
@@ -218,13 +206,11 @@ export function createSignal(container) {
       next[free.shift()] = { key: item.label, label, weight: item.weight };
     }
     bands = next;
-    bandKind = kind;
     settle();
   }
 
   function resetBands() {
     pending = null;
-    bandKind = 'idle';
     bands = DEMO_GENRES.map((label, index) => ({ label, weight: shape[index][0] }));
     settle();
   }
@@ -251,18 +237,27 @@ export function createSignal(container) {
     /** The colour each of the listener's genres ended up with. */
     genreColors() {
       applyPending();
-      return bandKind === 'genres'
-        ? Object.fromEntries(bands.flatMap((band, index) => (band ? [[band.key, SERIES_COLORS[index]]] : [])))
-        : {};
+      return Object.fromEntries(bands.flatMap((band, index) => (band?.key ? [[band.key, SERIES_COLORS[index]]] : [])));
     },
-    /** Names the bands after `items` ({ label, weight }), keeping the eight heaviest. */
-    setBands(kind, items) {
+    /** Back to the example wave. */
+    reset() {
+      loading = false;
+      progress = 1;
+      resetBands();
+      syncClip();
+    },
+    /** Names the bands after the eight heaviest `items` ({ label, weight }). */
+    setGenres(items) {
       const top = [...items].sort((left, right) => right.weight - left.weight).slice(0, DEMO_GENRES.length);
       const heaviest = top[0]?.weight || 1;
-      pending = { items: top.map(({ label, weight }) => ({ label, weight: 0.45 + 1.1 * Math.sqrt(weight / heaviest) })), kind };
-      if (kind !== bandKind || !running || reducedMotion.matches) {
+      pending = top.map(({ label, weight }) => ({ label, weight: 0.45 + 1.1 * Math.sqrt(weight / heaviest) }));
+      if (!running || reducedMotion.matches) {
         applyPending();
       }
+    },
+    setProgress(ratio) {
+      progress = ratio;
+      syncClip();
     },
     setRunning(next) {
       if (next === running) {
@@ -275,22 +270,16 @@ export function createSignal(container) {
         frame = window.requestAnimationFrame(tick);
       }
     },
-    /** 'plays' draws the wave, 'genres' colours it in, 'idle' shows the example. */
-    setStage(next, ratio = 1) {
-      if (next === 'plays' && stage === 'idle') {
-        // Nothing is known yet, so drop the example names.
-        bands = DEMO_GENRES.map((_, index) => ({ key: '', label: '', weight: shape[index][0] }));
-        settle();
-      } else if (next === 'idle' && stage !== 'idle') {
-        resetBands();
-      }
-      stage = next;
-      progress = { colour: next === 'idle' ? 1 : next === 'genres' ? ratio : 0, grey: next === 'plays' ? ratio : 1 };
-      syncClips();
+    /** Nothing is known yet, so drop the example names but keep the shape. */
+    start() {
+      loading = true;
+      changedAt = 0;
+      bands = DEMO_GENRES.map((_, index) => ({ key: '', label: '', weight: shape[index][0] }));
+      settle();
     },
     tune(username) {
       shape = demoParams(username.trim().toLowerCase());
-      if (stage === 'idle') {
+      if (!loading) {
         resetBands();
       }
     },
@@ -397,17 +386,19 @@ export function renderGenreStream(container, timeline, formatNumber, previousCol
 
   svg
     .on('pointermove', (event) => {
-      const [px] = d3.pointer(event);
+      const [px, py] = d3.pointer(event);
       const row = rows[d3.bisector((item) => item.date).center(rows, x.invert(px))];
-      const lines = [...keys, 'Other']
-        .filter((key) => row[key] > 0)
-        .sort((left, right) => row[right] - row[left])
-        .slice(0, 6);
+      const lines = [...keys.filter((key) => row[key] > 0).sort((left, right) => row[right] - row[left]), 'Other'];
+      const level = y.invert(py);
+      const hovered = series.find((band) => {
+        const point = band[rows.indexOf(row)];
+        return level >= point[0] && level < point[1];
+      })?.key;
       guide.attr('x1', x(row.date)).attr('x2', x(row.date)).attr('opacity', 1);
       tip.attr('hidden', null).html('');
       tip.append('strong').text(monthFormat.format(row.date));
       for (const key of lines) {
-        const line = tip.append('span');
+        const line = tip.append('span').classed('stream-tip-current', key === hovered);
         line.append('i').style('background', colors[key] || OTHER_COLOR);
         line.append('b').text(key);
         line.append('em').text(formatNumber(row[key]));

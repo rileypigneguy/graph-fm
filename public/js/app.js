@@ -16,8 +16,8 @@ import {
   sortTracksAscending,
   timestampToDateInput,
   tracksInWindow,
-} from './analytics.js?v=20261230';
-import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261230';
+} from './analytics.js?v=20261231';
+import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261231';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -29,8 +29,8 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { createSignal, renderGenreStream } from './stream.js?v=20261230';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261230';
+import { createSignal, renderGenreStream } from './stream.js?v=20261231';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261231';
 
 const ROUTE_META = {
   achievers: { description: 'Who reached the mark first.', title: 'Milestones' },
@@ -94,6 +94,7 @@ const elements = {
   homePlays: document.querySelector('#home-plays'),
   homeRanges: [...document.querySelectorAll('[data-home-range]')],
   homeSince: document.querySelector('#home-since'),
+  homeLegend: document.querySelector('#home-legend'),
   homeStream: document.querySelector('#home-stream'),
   homeTracks: document.querySelector('#home-tracks'),
   achieverBody: document.querySelector('#achiever-body'),
@@ -119,7 +120,7 @@ const elements = {
   loaderStatus: document.querySelector('#loader-status'),
   pageDescription: document.querySelector('#page-description'),
   pageTitle: document.querySelector('#page-title'),
-  loadSteps: document.querySelector('#load-steps'),
+  loadParts: document.querySelector('#load-parts'),
   progressLabel: document.querySelector('#progress-label'),
   progressShell: document.querySelector('#progress-shell'),
   rankBody: document.querySelector('#rank-body'),
@@ -290,7 +291,9 @@ async function toggleGraphFullscreen(target) {
   await requestElementFullscreen(target);
 }
 
-const LOAD_STEPS = ['plays', 'genres'];
+// Artists per genre lookup.
+const GENRE_BATCH = 24;
+let loadRatios = { genres: 0, plays: 0 };
 
 function showProgress(visible) {
   document.body.toggleAttribute('data-progress', visible);
@@ -300,45 +303,36 @@ function showProgress(visible) {
 /** A short wait with nothing to count, such as opening or saving a copy. */
 function showNote(note) {
   showProgress(true);
-  elements.loadSteps.classList.add('hidden');
+  elements.loadParts.classList.add('hidden');
   elements.progressLabel.textContent = note;
 }
 
-/** Marks one step as current. Steps before it are done, steps after it are waiting. */
-function showStep(step, ratio, count) {
-  const current = LOAD_STEPS.indexOf(step);
-  const percent = Math.round(Math.max(0, Math.min(ratio, 1)) * 100);
-  showProgress(true);
-  elements.loadSteps.classList.remove('hidden');
-
-  LOAD_STEPS.forEach((name, index) => {
-    const item = elements.loadSteps.querySelector(`[data-step="${name}"]`);
-    const bar = item.querySelector('.progress-bar');
-    const value = index < current ? 100 : index === current ? percent : 0;
-    item.dataset.state = value === 100 ? 'done' : index === current ? 'current' : 'next';
-    bar.setAttribute('aria-valuenow', `${value}`);
-    bar.firstElementChild.style.width = `${value}%`;
-    if (index >= current) {
-      item.querySelector('.load-count').textContent = index === current ? count : 'Next';
-    }
-  });
-
-  signal.setStage(step, ratio);
+/** Plays and genres load side by side, each with its own bar. Bars only move forward. */
+function showPart(part, ratio, count) {
+  loadRatios[part] = Math.max(loadRatios[part], Math.min(ratio, 1));
+  const percent = Math.floor(loadRatios[part] * 100);
+  const item = elements.loadParts.querySelector(`[data-part="${part}"]`);
+  const bar = item.querySelector('.progress-bar');
+  item.toggleAttribute('data-done', percent === 100);
+  item.querySelector('.load-count').textContent = count;
+  bar.setAttribute('aria-valuenow', `${percent}`);
+  bar.firstElementChild.style.width = `${percent}%`;
+  signal.setProgress((loadRatios.plays + loadRatios.genres) / 2);
 }
 
 function startLoad() {
+  loadRatios = { genres: 0, plays: 0 };
   elements.progressLabel.textContent = '';
-  showStep('plays', 0, 'Connecting');
+  elements.loadParts.classList.remove('hidden');
+  signal.start();
+  showPart('plays', 0, 'Connecting');
+  showPart('genres', 0, '');
+  showProgress(true);
 }
 
 function endLoad() {
   showProgress(false);
-  signal.setStage('idle');
-}
-
-/** The wave is only on screen until a history has loaded. */
-function captionWave(caption) {
-  elements.progressLabel.textContent = state.dataset ? '' : caption;
+  signal.reset();
 }
 
 /** Keeps a running count of plays per artist, so the wave can name what has arrived so far. */
@@ -358,13 +352,7 @@ function createTally(tracks = []) {
 
   return {
     add,
-    showArtists() {
-      const bands = [...counts.values()].map((entry) => ({ label: entry.artist, weight: entry.plays }));
-      if (bands.length) {
-        captionWave('Below: your top artists so far.');
-        signal.setBands('plays', bands);
-      }
-    },
+    plays: (artist) => counts.get(normalizeKey(artist))?.plays || 0,
     showGenres(genresByArtist) {
       const totals = new Map();
       for (const [key, entry] of counts) {
@@ -374,8 +362,9 @@ function createTally(tracks = []) {
         }
       }
       if (totals.size) {
-        captionWave('Below: your top genres so far.');
-        signal.setBands('genres', [...totals].map(([label, weight]) => ({ label, weight })));
+        // The wave is only on screen until a history has loaded.
+        elements.progressLabel.textContent = state.dataset ? '' : 'Below: your top genres so far.';
+        signal.setGenres([...totals].map(([label, weight]) => ({ label, weight })));
       }
     },
   };
@@ -848,6 +837,10 @@ function renderOverview() {
   }
   const colors = renderGenreStream(elements.homeStream, timeline, formatNumber, homeColors);
   homeColors = colors;
+  // Thin bands have no room for a name, so list every colour here.
+  elements.homeLegend.innerHTML = Object.entries(Object.keys(colors).length ? { ...colors, Other: '#c9ced4' } : {})
+    .map(([genre, color]) => `<span class="legend-chip"><i class="legend-swatch" style="background:${color}"></i>${escapeHtml(genre)}</span>`)
+    .join('');
 
   renderTopList(elements.homeArtists, topEntries(visibleTracks, (track) => track.artist, () => ''), colors);
   renderTopList(elements.homeAlbums, topEntries(visibleTracks, (track) => track.album, (track) => track.artist), colors);
@@ -1719,86 +1712,166 @@ async function handleSavedRestore(username) {
   }
 }
 
-/** Most played first, so the genres that matter most are found first. */
-function uniqueArtistsFromTracks(tracks) {
-  const byKey = new Map();
-
-  for (const { artist } of tracks) {
-    const key = normalizeKey(artist);
-    if (key) {
-      const entry = byKey.get(key) || { artist, plays: 0 };
-      entry.plays += 1;
-      byKey.set(key, entry);
-    }
+function needsGenreLookup(artist, record) {
+  if (!record) {
+    return true;
   }
-
-  return [...byKey.values()].sort((left, right) => right.plays - left.plays).map((entry) => entry.artist);
+  const tags = Array.isArray(record.tags) ? record.tags : [];
+  return Boolean(predeterminedGenreForArtist(artist)) && tags.length <= 1;
 }
 
-async function loadGenresForArtists(artists, tally, knownGenres = {}) {
-  if (!artists.length) {
-    return {};
+/**
+ * Finds genres while plays are still arriving: one lookup of 24 artists at a
+ * time, most played so far first. `push` hands over newly arrived tracks,
+ * `finish` says no more are coming, and `run` resolves once every artist has
+ * been looked up.
+ */
+function createGenreFinder(tally, knownGenres = {}) {
+  const genresByArtist = {};
+  const seen = new Set();
+  let arrived = [];
+  let waiting = [];
+  let found = 0;
+  let playsRatio = 0;
+  let finished = false;
+  let stopped = false;
+  let wake = () => {};
+
+  function report() {
+    const total = seen.size;
+    if (total) {
+      const count = finished ? `${formatNumber(found)} of ${formatNumber(total)} artists` : `${formatNumber(found)} artists`;
+      showPart('genres', (found / total) * (finished ? 1 : playsRatio), count);
+    } else if (finished) {
+      showPart('genres', 1, 'No new artists');
+    }
+    tally.showGenres({ ...knownGenres, ...genresByArtist });
   }
 
-  const totalArtists = artists.length;
-  const cached = await getCachedArtistTags(artists);
-  const genresByArtist = Object.fromEntries(Object.entries(cached).map(([key, record]) => [key, normalizeGenreRecord(record)]));
-  const missing = artists.filter((artist) => {
-    const artistKey = normalizeKey(artist);
-    const record = genresByArtist[artistKey];
-    if (!record) {
-      return true;
+  /** Uses genres already on this device and queues the rest. */
+  async function sortArrived() {
+    const artists = arrived;
+    arrived = [];
+    if (artists.length) {
+      const cached = await getCachedArtistTags(artists);
+      for (const artist of artists) {
+        const key = normalizeKey(artist);
+        if (cached[key]) {
+          genresByArtist[key] = normalizeGenreRecord(cached[key]);
+        }
+        if (needsGenreLookup(artist, genresByArtist[key])) {
+          waiting.push(artist);
+        } else {
+          found += 1;
+        }
+      }
     }
+  }
 
-    const predeterminedGenre = predeterminedGenreForArtist(artist);
-    if (!predeterminedGenre) {
-      return false;
-    }
-
-    const tags = Array.isArray(record.tags) ? record.tags : [];
-    return tags.length <= 1;
-  });
-  let completed = Math.max(0, totalArtists - missing.length);
-
-  const report = () => {
-    showStep('genres', completed / totalArtists, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`);
-    tally.showGenres({ ...knownGenres, ...genresByArtist });
-  };
-  report();
-
-  const chunkSize = 24;
-  for (let index = 0; index < missing.length; index += chunkSize) {
-    const batch = missing.slice(index, index + chunkSize);
+  async function lookUp(batch) {
     const response = await fetchArtistTags(batch);
     await saveArtistTags(response.artists);
-
     for (const [key, record] of Object.entries(response.artists || {})) {
       genresByArtist[key] = normalizeGenreRecord(record);
     }
-
-    completed = Math.min(totalArtists, completed + batch.length);
-    report();
   }
 
-  return genresByArtist;
-}
-
-async function loadAllScrobbles(username) {
-  const tally = createTally();
-  const dedupedTracks = await downloadScrobbles(username, tally);
-
-  const artists = uniqueArtistsFromTracks(dedupedTracks);
-  setStatus('');
-  const genresByArtist = await loadGenresForArtists(artists, tally);
-
   return {
-    genresByArtist,
-    tracks: dedupedTracks,
-    username,
+    finish() {
+      finished = true;
+      wake();
+    },
+    push(tracks, ratio) {
+      playsRatio = ratio;
+      for (const { artist } of tracks) {
+        const key = normalizeKey(artist);
+        if (key && !seen.has(key) && !knownGenres[key]) {
+          seen.add(key);
+          arrived.push(artist);
+        }
+      }
+      wake();
+    },
+    async run() {
+      let lookups = 0;
+      while (!stopped) {
+        const more = new Promise((resolve) => {
+          wake = resolve;
+        });
+        const last = finished;
+        await sortArrived();
+        if (stopped) {
+          break;
+        }
+        report();
+
+        // Look up the first few straight away so there is something to show, then full batches.
+        const ready = waiting.length >= GENRE_BATCH || (waiting.length && (last || !lookups));
+        if (!ready) {
+          if (last) {
+            break;
+          }
+          await more;
+          continue;
+        }
+
+        waiting.sort((left, right) => tally.plays(right) - tally.plays(left));
+        const batch = waiting.splice(0, GENRE_BATCH);
+        lookups += 1;
+        try {
+          await lookUp(batch);
+          found += batch.length;
+        } catch (error) {
+          if (last || stopped) {
+            throw error;
+          }
+          // Plays are still coming in, so try these again with a later batch.
+          waiting.push(...batch);
+          await more;
+        }
+      }
+      return genresByArtist;
+    },
+    stop() {
+      stopped = true;
+      wake();
+    },
   };
 }
 
-async function downloadScrobbles(username, tally, options = {}) {
+/** Downloads plays and finds their genres at the same time. */
+async function loadPlaysAndGenres(username, options = {}) {
+  const { baseTracks = [], knownGenres = {}, ...downloadOptions } = options;
+  const tally = createTally(baseTracks);
+  const finder = createGenreFinder(tally, knownGenres);
+  const job = { stopped: false };
+
+  try {
+    const [tracks, genresByArtist] = await Promise.all([
+      downloadScrobbles(username, {
+        ...downloadOptions,
+        job,
+        onTracks(pageTracks, ratio) {
+          tally.add(pageTracks);
+          finder.push(pageTracks, ratio);
+        },
+      }).then((downloaded) => {
+        finder.finish();
+        return downloaded;
+      }),
+      finder.run(),
+    ]);
+    return { genresByArtist, tracks };
+  } catch (error) {
+    // One half failed, so the other must not keep running behind the message.
+    job.stopped = true;
+    finder.stop();
+    throw error;
+  }
+}
+
+async function downloadScrobbles(username, options) {
+  const { job, onTracks } = options;
   const requestOptions = {};
   const fromTimestamp = Number(options.fromTimestamp);
 
@@ -1813,9 +1886,9 @@ async function downloadScrobbles(username, tally, options = {}) {
 
   const report = (pageTracks) => {
     const total = Math.max(meta.totalTracks || 0, loadedTracks);
-    showStep('plays', meta.totalPages ? loadedPages / meta.totalPages : 1, `${formatNumber(loadedTracks)} of ${formatNumber(total)}`);
-    tally.add(normalizeTracks(pageTracks));
-    tally.showArtists();
+    const ratio = meta.totalPages ? loadedPages / meta.totalPages : 1;
+    showPart('plays', ratio, `${formatNumber(loadedTracks)} of ${formatNumber(total)}`);
+    onTracks(normalizeTracks(pageTracks), ratio);
   };
   report(meta.tracks);
 
@@ -1823,10 +1896,13 @@ async function downloadScrobbles(username, tally, options = {}) {
   let cursor = 0;
 
   async function worker() {
-    while (cursor < remainingPages.length) {
+    while (cursor < remainingPages.length && !job.stopped) {
       const page = remainingPages[cursor];
       cursor += 1;
       const payload = await fetchScrobblePage(username, page, requestOptions);
+      if (job.stopped) {
+        return;
+      }
       tracks = tracks.concat(payload.tracks);
       loadedPages += 1;
       loadedTracks += payload.tracks.length;
@@ -1880,9 +1956,11 @@ async function beginApiUpdate() {
       throw new Error(`Could not determine the last saved day for ${baseDataset.username}.`);
     }
 
-    const tally = createTally(baseDataset.tracks);
-    const recentTracks = await downloadScrobbles(username, tally, {
+    const existingGenresByArtist = { ...(baseDataset.genresByArtist || {}) };
+    const { genresByArtist: newGenresByArtist, tracks: recentTracks } = await loadPlaysAndGenres(username, {
+      baseTracks: baseDataset.tracks,
       fromTimestamp: overlapStartTimestamp,
+      knownGenres: existingGenresByArtist,
     });
 
     const mergedTracks = dedupeTracks([...(baseDataset.tracks || []), ...recentTracks]);
@@ -1894,19 +1972,6 @@ async function beginApiUpdate() {
       }
       setStatus('No new plays since last time.', 'success');
       return;
-    }
-
-    const existingGenresByArtist = { ...(baseDataset.genresByArtist || {}) };
-    const newArtists = uniqueArtistsFromTracks(recentTracks).filter(
-      (artist) => !existingGenresByArtist[normalizeKey(artist)],
-    );
-
-    let newGenresByArtist = {};
-    if (newArtists.length) {
-      setStatus('');
-      newGenresByArtist = await loadGenresForArtists(newArtists, tally, existingGenresByArtist);
-    } else {
-      showStep('genres', 1, 'No new artists');
     }
 
     const mergedDataset = sortDataset({
@@ -1955,7 +2020,7 @@ async function beginApiLoad() {
   setStatus('');
 
   try {
-    const dataset = sortDataset(await loadAllScrobbles(username));
+    const dataset = sortDataset({ ...(await loadPlaysAndGenres(username)), username });
     if (!dataset.tracks.length) {
       throw new Error(`${username} has no plays on Last.fm yet.`);
     }
