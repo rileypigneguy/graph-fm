@@ -10,23 +10,23 @@ if (!d3Ref) {
 }
 
 const CLUSTER_COLORS = [
-  '#c5432b',
-  '#717b56',
-  '#6b7f8f',
-  '#b98c40',
-  '#906679',
-  '#b75c3b',
-  '#5a756c',
-  '#9a855a',
-  '#6d667a',
-  '#8b9a6d',
-  '#9d6a59',
-  '#607e85',
+  '#e8432e',
+  '#2a5bd7',
+  '#e39a00',
+  '#00875a',
+  '#e07ab5',
+  '#7a3fb0',
+  '#2b9fc4',
+  '#a0522d',
+  '#f3a196',
+  '#94adeb',
+  '#f1cc80',
+  '#80c3ac',
 ];
-const OTHER_CLUSTER_COLOR = '#9b9a8c';
-const CLOUD_PAPER = '#f2efe7';
-const CLOUD_INK = '#25251f';
-const CLOUD_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const OTHER_CLUSTER_COLOR = '#a7adb5';
+const CLOUD_PAPER = '#ffffff';
+const CLOUD_INK = '#14161a';
+const CLOUD_FONT = "'Radio Canada', sans-serif";
 const MAX_CLUSTER_LIMIT = 50;
 const MAX_LINKS = 1400;
 const MAX_LINKS_PER_NODE = 7;
@@ -1389,11 +1389,11 @@ function rebuildCloudForWindow(changedField = '') {
 
   const activeUser = state.sourceDataset?.username || state.loadedUser || 'this user';
   if (!state.graph?.nodes?.length) {
-    setStatus(`No scrobbles fall inside the selected cloud window for ${activeUser}.`, 'warning');
+    setStatus(`No plays fall inside the selected cloud window for ${activeUser}.`, 'warning');
     return;
   }
 
-  setStatus(`Updated the cloud window for ${activeUser}.`, 'info');
+  setStatus('');
 }
 
 function isCompleteDateControlValue(control) {
@@ -1795,7 +1795,7 @@ function renderGraph(graph = currentVisibleGraph()) {
     .selectAll('line')
     .data(graph.links, (link) => link.id)
     .join('line')
-    .attr('stroke', '#78796a')
+    .attr('stroke', '#8b919a')
     .attr('stroke-opacity', (link) => 0.1 + link.normalizedWeight * 0.26)
     .attr('stroke-width', (link) => 0.6 + link.normalizedWeight * 2.2)
     .attr('stroke-linecap', 'round');
@@ -1973,7 +1973,7 @@ function renderState() {
       elements.cloudEmpty.textContent =
         scrobbleCount > 0
           ? 'No artists are available for the current cloud settings.'
-          : 'No scrobbles fall inside the selected date window.';
+          : 'No plays fall inside the selected date window.';
     } else if (state.payload) {
       elements.cloudEmpty.textContent = 'No artists are available for the current cloud settings.';
     } else {
@@ -1990,11 +1990,9 @@ function renderState() {
   }
 
   const filteredClusterCount = state.selectedClusterKeys.length;
-  elements.cloudSummary.textContent = `Showing ${formatNumber(graph.summary.displayedArtists)} of ${formatNumber(
-    graph.summary.totalArtists,
-  )} artists from ${formatNumber(scrobbleCount)} scrobbles, with ${formatNumber(
-    graph.summary.links,
-  )} weighted similarity links across ${formatNumber(graph.summary.clusters)} tag-driven clusters.${filteredClusterCount ? ` Filtered to ${formatNumber(filteredClusterCount)} selected cluster${filteredClusterCount === 1 ? '' : 's'}.` : ''}`;
+  elements.cloudSummary.textContent = `${formatNumber(scrobbleCount)} plays. Bigger circles mean more plays.${
+    filteredClusterCount ? ` Showing ${formatNumber(filteredClusterCount)} of ${formatNumber(graph.summary.clusters)} groups.` : ''
+  }`;
   renderGraph(graph);
 }
 
@@ -2048,7 +2046,7 @@ async function buildCloud(username, options = {}) {
       updateArtistLimitControl(0, 0);
       renderState();
       if (!quiet) {
-        setStatus(`No stored cloud data found for ${normalizedUsername}. Load the user from Input first.`, 'warning');
+        setStatus(`No stored cloud data found for ${normalizedUsername}. Load this user on the home page first.`, 'warning');
       }
       return null;
     }
@@ -2085,17 +2083,12 @@ async function buildCloud(username, options = {}) {
 
     if (!quiet && !state.graph.nodes.length) {
       if (state.sourceDataset?.tracks?.length && Number(state.payload?.summary?.scrobbleCount || 0) <= 0) {
-        setStatus(`No scrobbles fall inside the selected cloud window for ${activeUser}.`, 'warning');
+        setStatus(`No plays fall inside the selected cloud window for ${activeUser}.`, 'warning');
       } else {
         setStatus(`No artists are available for ${activeUser} in the current cloud settings.`, 'warning');
       }
     } else if (!quiet) {
-      setStatus(
-        `Mapped ${formatNumber(state.graph.summary.totalArtists)} artists into ${formatNumber(
-          state.graph.summary.clusters,
-        )} clusters for ${activeUser}.`,
-        'success',
-      );
+      setStatus('');
     }
 
     renderState();

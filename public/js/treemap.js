@@ -1,12 +1,11 @@
 const d3 = window.d3;
-const TREEMAP_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const TREEMAP_CANVAS = '#f2efe7';
-const TREEMAP_INNER_CANVAS = '#e8e5dc';
-const TREEMAP_BORDER = '#a6a597';
-const TREEMAP_LABEL = '#25251f';
-const TREEMAP_LABEL_SOFT = '#78796a';
-const TREEMAP_LABEL_DARK = '#25251f';
-const GENRE_COLORS = ['#717b56', '#b98c40', '#6b7f8f', '#906679', '#b75c3b', '#c5432b'];
+const TREEMAP_FONT = "'Radio Canada', sans-serif";
+const TREEMAP_CANVAS = '#ffffff';
+const TREEMAP_INNER_CANVAS = '#ffffff';
+const TREEMAP_BORDER = '#ffffff';
+const TREEMAP_LABEL = '#14161a';
+const TREEMAP_LABEL_DARK = '#14161a';
+const GENRE_COLORS = ['#e8432e', '#2a5bd7', '#e39a00', '#00875a', '#e07ab5', '#7a3fb0', '#2b9fc4', '#a0522d'];
 
 function clamp(value, minimum, maximum) {
   return Math.max(minimum, Math.min(maximum, value));
@@ -31,15 +30,6 @@ function truncate(text, maxLength) {
   }
 
   return `${text}`.slice(0, maxLength - 1).trimEnd() + '…';
-}
-
-function stringHash(value) {
-  let hash = 0;
-  const text = `${value || ''}`;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = (hash * 31 + text.charCodeAt(index)) >>> 0;
-  }
-  return hash;
 }
 
 function approximateLineLimit(width, fontSize, padding = 12) {
@@ -165,22 +155,20 @@ function formatDeltaLabel(delta) {
 
 export function rankHeatColor(delta, isNew = false) {
   if (isNew) {
-    return '#b5c0c7';
+    return '#a9c0f0';
   }
 
   if (!Number.isFinite(delta) || delta === 0) {
-    return '#dedbd0';
+    return '#e6e8eb';
   }
 
   const amount = clamp(Math.abs(delta) / 30, 0, 1);
-  return delta > 0 ? mixHex('#ddf3e3', '#55b96a', amount) : mixHex('#fce1dc', '#ed7565', amount);
+  return delta > 0 ? mixHex('#d3eee3', '#3fb58a', amount) : mixHex('#fbdcd7', '#f07c6c', amount);
 }
 
-export function genreColor(name) {
-  const hash = stringHash(name);
-  const color = GENRE_COLORS[hash % GENRE_COLORS.length];
-  const paperMix = 0.5 + ((hash >>> 8) % 10) / 100;
-  return mixHex(color, TREEMAP_CANVAS, paperMix);
+// Biggest genre first, so touching blocks rarely share a colour.
+function genreColor(index) {
+  return mixHex(GENRE_COLORS[index % GENRE_COLORS.length], TREEMAP_CANVAS, 0.5);
 }
 
 function isRankMovementMode(mode) {
@@ -191,10 +179,10 @@ export function renderLegend(container, mode) {
   if (isRankMovementMode(mode)) {
     container.classList.remove('hidden');
     container.innerHTML = `
-      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(-8)}"></span>Rank slipped from start to finish</span>
-      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(0)}"></span>No rank change</span>
-      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(8)}"></span>Rank improved from start to finish</span>
-      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(1, true)}"></span>New after start date</span>
+      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(-8)}"></span>Slipped</span>
+      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(0)}"></span>Same</span>
+      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(8)}"></span>Climbed</span>
+      <span class="legend-chip"><span class="legend-swatch" style="background:${rankHeatColor(1, true)}"></span>New</span>
     `;
     return;
   }
@@ -222,7 +210,7 @@ function createTreemapLayout(width, height, paddingInner = 6) {
 }
 
 function renderGenreContents(group, node, dimensions) {
-  const { fill, mode, onClick } = dimensions;
+  const { cursor = 'zoom-in', fill, mode, onClick } = dimensions;
   const groupWidth = Math.max(dimensions.width, 0);
   const groupHeight = Math.max(dimensions.height, 0);
   const groupFill = isRankMovementMode(mode) ? rankHeatColor(averageGenreDelta(node.data.children || [])) : fill;
@@ -250,7 +238,7 @@ function renderGenreContents(group, node, dimensions) {
     .attr('stroke-width', 1.8);
 
   if (onClick) {
-    group.style('cursor', 'zoom-in').on('click', (event) => {
+    group.style('cursor', cursor).on('click', (event) => {
       event.stopPropagation();
       onClick(node.data.name);
     });
@@ -298,7 +286,7 @@ function renderGenreContents(group, node, dimensions) {
     .text((artistNode) => leafTooltip(artistNode));
 
   if (onClick) {
-    artistLayer.style('cursor', 'zoom-in');
+    artistLayer.style('cursor', cursor);
   }
 
   artistLayer.each(function renderLeafLabels(artistNode) {
@@ -390,7 +378,7 @@ export function renderTreemap(svg, tree, mode, options = {}) {
   const width = Math.max(svg.clientWidth || svg.parentElement?.clientWidth || 960, 320);
   const fullscreenHeight = fullscreenAwareTreemapHeight(svg);
   const height = Number.isFinite(fullscreenHeight) ? fullscreenHeight : Math.max(620, Math.round(width * 0.68));
-  const outerPadding = 14;
+  const outerPadding = 0;
   const innerWidth = width - outerPadding * 2;
   const innerHeight = height - outerPadding * 2;
   const genreRoot = d3.hierarchy(tree).sum(hierarchyValue).sort(sortByValue);
@@ -399,7 +387,7 @@ export function renderTreemap(svg, tree, mode, options = {}) {
   const genreScale = d3
     .scaleOrdinal()
     .domain(genreNodes.map((node) => node.data.name))
-    .range(genreNodes.map((node) => genreColor(node.data.name)));
+    .range(genreNodes.map((_, index) => genreColor(index)));
   const focusedGenre =
     genreNodes.find((node) => `${node.data.name}`.toLowerCase() === `${focusGenre || ''}`.trim().toLowerCase()) || null;
 
@@ -440,9 +428,10 @@ export function renderTreemap(svg, tree, mode, options = {}) {
     const focusedGroup = canvas.append('g').attr('class', 'genre-focus');
     renderGenreContents(focusedGroup, focusedGenre, {
       fill: genreScale(focusedGenre.data.name),
+      cursor: 'zoom-out',
       height: innerHeight,
       mode,
-      onClick: null,
+      onClick: onResetZoom,
       width: innerWidth,
     });
     return;

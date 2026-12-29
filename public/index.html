@@ -3,136 +3,56 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Graph FM — Your listening archive</title>
-    <meta name="description" content="Explore your Last.fm listening with artist, genre, and timeline views in a personal analytics studio." />
+    <title>Graph FM</title>
+    <meta name="description" content="Turn your Last.fm history into charts." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Material+Symbols+Outlined:wght@300;400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@400..700&family=Radio+Canada:wdth,wght@75..100,300..700&display=swap"
     />
-    <link rel="stylesheet" href="/styles.css?v=20261014-editorial" />
-    <link rel="stylesheet" href="/editorial.css?v=20261014-editorial" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=close,close_fullscreen,open_in_full&display=block"
+    />
+    <link rel="stylesheet" href="/styles.css?v=20261232" />
   </head>
-  <body data-route="input">
-    <div class="dashboard-shell">
-      <aside class="app-sidebar app-sidebar--nav-only" aria-label="Page navigation">
-        <div class="sidebar-brand sidebar-brand--compact">
-          <a class="brand-wordmark" href="#input" aria-label="Graph FM collection">GRAPH<br /> FM<span>.</span></a>
-          <p class="sidebar-brand-tag">A listening archive</p>
+  <body data-route="input" data-boot>
+    <header class="masthead">
+      <a class="wordmark" href="#input" aria-label="Graph FM home">Graph FM</a>
+      <div class="account">
+        <button id="account-user" class="account-user" type="button" aria-label="Change user or manage saved copy"></button>
+        <button id="account-refresh" class="account-refresh" type="button">Get new plays</button>
+      </div>
+    </header>
+
+    <nav class="dial" aria-label="Charts">
+      <div class="dial-track">
+          <button class="dial-stop active" data-route="input" type="button">Overview</button>
+          <button class="dial-stop" data-route="rankings" type="button">Rankings</button>
+          <button class="dial-stop" data-route="timeline" type="button">Genres over time</button>
+          <button class="dial-stop" data-route="treemap" type="button">Genre map</button>
+          <button class="dial-stop" data-route="cloud" type="button">Artist map</button>
+          <button class="dial-stop" data-route="stats" type="button">Listening log</button>
+          <button class="dial-stop" data-route="achievers" type="button">Milestones</button>
+          <button class="dial-stop" data-route="increment" type="button">Play counts</button>
+          <button class="dial-stop" data-route="uniqued" type="button">Repeat share</button>
+        <span class="dial-needle" aria-hidden="true"></span>
+      </div>
+    </nav>
+
+    <main class="app-main">
+        <div class="view-head">
+          <h1 id="page-title"></h1>
+          <p id="page-description"></p>
         </div>
 
-        <nav class="sidebar-nav" aria-label="Pages">
-          <button class="sidebar-link active" data-route="input" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">01</span>
-            <span class="sidebar-link__label">Collection</span>
-          </button>
-          <button class="sidebar-link" data-route="cloud" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">02</span>
-            <span class="sidebar-link__label">Artist map</span>
-          </button>
-          <button class="sidebar-link" data-route="rankings" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">03</span>
-            <span class="sidebar-link__label">Rankings</span>
-          </button>
-          <button class="sidebar-link" data-route="treemap" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">04</span>
-            <span class="sidebar-link__label">Genre map</span>
-          </button>
-          <button class="sidebar-link" data-route="timeline" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">05</span>
-            <span class="sidebar-link__label">Genre history</span>
-          </button>
-          <button class="sidebar-link" data-route="top-time" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">06</span>
-            <span class="sidebar-link__label">Chart race</span>
-          </button>
-          <button class="sidebar-link" data-route="stats" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">07</span>
-            <span class="sidebar-link__label">Listening log</span>
-          </button>
-          <button class="sidebar-link" data-route="increment" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">08</span>
-            <span class="sidebar-link__label">Play counts</span>
-          </button>
-          <button class="sidebar-link" data-route="achievers" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">09</span>
-            <span class="sidebar-link__label">Milestones</span>
-          </button>
-          <button class="sidebar-link" data-route="uniqued" type="button">
-            <span class="sidebar-link__number" aria-hidden="true">10</span>
-            <span class="sidebar-link__label">Repeat share</span>
-          </button>
-        </nav>
-        <div class="sidebar-colophon">
-          <span class="colophon-disc" aria-hidden="true"></span>
-          <p>Scrobbled. Filed.<br />Played again.</p>
-          <span class="sidebar-colophon__note">Load a collection to explore.</span>
-        </div>
-      </aside>
-
-      <main class="app-main">
-        <div class="edition-bar" aria-hidden="true">
-          <span>Personal listening archive</span>
-          <span>Last.fm &rarr; Graph FM</span>
-        </div>
-        <header class="app-meta-shell card" aria-live="polite">
-          <div class="page-hero-copy">
-            <div class="hero-title-row">
-              <div id="profile-avatar" class="profile-avatar">GF</div>
-              <div class="page-heading">
-                <p id="page-eyebrow" class="eyebrow">01 / The collection</p>
-                <h1 id="page-title">You are<br />what you play.</h1>
-                <p id="page-description" class="microcopy"></p>
-              </div>
-            </div>
-          </div>
-
-          <div class="record-print" aria-hidden="true">
-            <div class="record-disc"><span></span></div>
-            <div class="record-cover">
-              <div class="record-cover__top"><span>GRAPH FM</span><span>NO. 001</span></div>
-              <span class="record-cover__title">YOUR<br />SIDE A.</span>
-              <span class="record-cover__star">✳</span>
-              <div class="record-cover__bottom"><span>A PERSONAL<br />PRESSING</span><span>33⅓<br />RPM</span></div>
-            </div>
-            <span class="record-caption">A record of the records you play.</span>
-          </div>
-
-          <div class="hero-metrics">
-            <article class="hero-stat">
-              <span>Source</span>
-              <strong id="hero-source">No data</strong>
-            </article>
-            <article class="hero-stat">
-              <span>User</span>
-              <strong id="hero-user">-</strong>
-            </article>
-            <article class="hero-stat">
-              <span>Scrobbles</span>
-              <strong id="hero-scrobbles">0</strong>
-            </article>
-            <article class="hero-stat">
-              <span>Window</span>
-              <strong id="hero-window">-</strong>
-            </article>
-          </div>
-        </header>
-
-        <section class="card section-card filters-panel">
-          <div class="section-head section-head--filters">
-            <div>
-              <p class="eyebrow">Controls</p>
-              <h2>Filters</h2>
-            </div>
-            <p id="comparison-note" class="microcopy source-toolbar-note"></p>
-          </div>
-
+        <section class="filters-panel" aria-label="Filters">
           <div class="filters-grid">
             <div class="filter-group filters-shared-range">
               <label class="compact-field filter-control filter-control--start">
-                <span>Start</span>
+                <span>From</span>
                 <input
                   id="start-date"
                   class="date-text-input"
@@ -147,7 +67,7 @@
               </label>
 
               <label class="compact-field filter-control filter-control--finish">
-                <span>Finish</span>
+                <span>To</span>
                 <input
                   id="finish-date"
                   class="date-text-input"
@@ -162,10 +82,10 @@
               </label>
 
               <div class="range-presets" aria-label="Quick date ranges">
-                <button class="ghost-button range-preset" type="button" data-range-days="30">30d</button>
-                <button class="ghost-button range-preset" type="button" data-range-days="90">90d</button>
-                <button class="ghost-button range-preset" type="button" data-range-days="180">180d</button>
-                <button class="ghost-button range-preset" type="button" data-range-days="365">365d</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="30">30 days</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="90">90</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="180">180</button>
+                <button class="ghost-button range-preset" type="button" data-range-days="365">1 year</button>
                 <button class="ghost-button range-preset" type="button" data-range-days="all">All</button>
               </div>
             </div>
@@ -178,12 +98,12 @@
                   <option value="album">Albums</option>
                   <option value="track">Tracks</option>
                   <option value="genre">Genres</option>
-                  <option value="parentGenre">Parent Genres</option>
+                  <option value="parentGenre">Genre families</option>
                 </select>
               </label>
 
               <label class="compact-field">
-                <span>Comparison date</span>
+                <span>Compare with</span>
                 <input
                   id="rank-compare-date"
                   class="date-text-input"
@@ -203,14 +123,14 @@
                 <span>Group</span>
                 <select id="treemap-grouping">
                   <option value="genre">Genre</option>
-                  <option value="parent">Parent genre</option>
+                  <option value="parent">Genre family</option>
                 </select>
               </label>
 
               <label class="compact-field">
                 <span>Color</span>
                 <select id="treemap-mode">
-                  <option value="genre">Normal</option>
+                  <option value="genre">Genre</option>
                   <option value="movement">Rank change</option>
                 </select>
               </label>
@@ -243,88 +163,30 @@
                 <span>Period</span>
                 <select id="stats-period">
                   <option value="day">Day</option>
-                  <option value="week">Week</option>
+                  <option value="week" selected>Week</option>
                   <option value="month">Month</option>
                   <option value="quarter">Quarter</option>
                   <option value="year">Year</option>
-                </select>
-              </label>
-            </div>
-
-            <div class="filter-group filters-top-time">
-              <label class="compact-field">
-                <span>Type</span>
-                <select id="top-time-type">
-                  <option value="artist" selected>Artists</option>
-                  <option value="album">Albums</option>
-                  <option value="track">Tracks</option>
-                  <option value="genre">Genres</option>
-                  <option value="parentGenre">Parent Genres</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Top X</span>
-                <input id="top-time-top" type="number" min="1" max="50" step="1" value="5" />
-              </label>
-
-              <label class="compact-field">
-                <span>Frame</span>
-                <select id="top-time-period">
-                  <option value="week">Week</option>
-                  <option value="month" selected>Month</option>
-                  <option value="quarter">Quarter</option>
-                  <option value="year">Year</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Mode</span>
-                <select id="top-time-mode">
-                  <option value="cumulative" selected>From start</option>
-                  <option value="rolling">Rolling window</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Window</span>
-                <select id="top-time-window">
-                  <option value="month">Month</option>
-                  <option value="quarter">Quarter</option>
-                  <option value="year" selected>Year</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Playback</span>
-                <select id="top-time-speed">
-                  <option value="0.1">0.1x</option>
-                  <option value="0.25">0.25x</option>
-                  <option value="0.5">0.5x</option>
-                  <option value="1" selected>1x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="2">2x</option>
-                  <option value="3">3x</option>
                 </select>
               </label>
             </div>
 
             <div class="filter-group filters-achievers">
               <label class="compact-field">
-                <span>Threshold</span>
+                <span>Plays to reach</span>
                 <input id="achiever-threshold" type="number" min="1" step="1" value="100" />
               </label>
             </div>
 
             <div class="filter-group filters-increment">
               <label class="compact-field">
-                <span>Increment</span>
+                <span>Band size</span>
                 <input id="increment-size" type="number" min="1" step="1" value="100" />
               </label>
 
               <label class="checkbox-row toolbar-checkbox">
                 <input id="increment-include-zero" type="checkbox" checked />
-                <span>Include 0</span>
+                <span>Include lowest band</span>
               </label>
             </div>
 
@@ -338,7 +200,7 @@
               </label>
 
               <label class="compact-field">
-                <span>Top X</span>
+                <span>Top</span>
                 <input id="uniqued-top" type="number" min="1" step="1" value="50" />
               </label>
 
@@ -360,7 +222,7 @@
 
             <div class="filter-group filters-cloud">
               <label class="compact-field filter-control">
-                <span>Start</span>
+                <span>From</span>
                 <input
                   id="cloud-start-date"
                   class="date-text-input"
@@ -375,7 +237,7 @@
               </label>
 
               <label class="compact-field filter-control">
-                <span>Finish</span>
+                <span>To</span>
                 <input
                   id="cloud-finish-date"
                   class="date-text-input"
@@ -390,7 +252,7 @@
               </label>
 
               <label class="compact-field compact-field--range">
-                <span>Artists In Cloud</span>
+                <span>Artists</span>
                 <div class="range-control">
                   <input id="cloud-artist-limit" type="range" min="1" max="1" step="1" value="1" />
                   <div class="range-control__meta">
@@ -400,7 +262,7 @@
               </label>
 
               <label class="compact-field compact-field--range">
-                <span>Max Clusters</span>
+                <span>Groups</span>
                 <div class="range-control">
                   <input id="cloud-cluster-limit" type="range" min="1" max="50" step="1" value="15" />
                   <div class="range-control__meta">
@@ -413,130 +275,99 @@
         </section>
 
         <section class="page-view" data-view="input">
-          <div class="page-grid page-grid--input">
-            <section class="card section-card input-card">
-              <div class="input-card__intro">
-                <div>
-                  <p class="eyebrow">Side A / Start here</p>
-                  <h2>Drop the needle.</h2>
-                  <p class="body-copy">Bring your Last.fm collection in. See what&rsquo;s been on repeat.</p>
-                </div>
+          <section class="landing">
+            <h1 class="landing-title">Your Last.fm history, drawn.</h1>
+            <h2 class="landing-title--loaded">Change user</h2>
+            <form id="loader-form" class="loader" novalidate>
+              <div class="loader-row">
+                <label class="visually-hidden" for="username-input">Last.fm username</label>
+                <input
+                  id="username-input"
+                  name="username"
+                  placeholder="Last.fm username"
+                  spellcheck="false"
+                  autocapitalize="none"
+                  autocomplete="off"
+                  aria-describedby="loader-status"
+                />
+                <button class="primary-button" id="load-api" type="submit"><span class="button-text">Draw it</span></button>
               </div>
-              <form id="loader-form" class="sidebar-form input-form" novalidate>
-                <div class="import-row">
-                <label class="field username-field">
-                  <span>Last.fm username</span>
-                  <div class="field-shell">
-                    <span class="material-symbols-outlined field-icon" aria-hidden="true">person</span>
-                    <input
-                      id="username-input"
-                      name="username"
-                      placeholder="Your username"
-                      spellcheck="false"
-                      autocapitalize="none"
-                      autocomplete="off"
-                      aria-describedby="loader-status"
-                    />
-                  </div>
-                </label>
-                  <button class="primary-button input-action-button" id="load-api" type="submit">
-                    <span class="button-text">Open collection</span>
-                    <span class="button-arrow" aria-hidden="true">↗</span>
-                  </button>
-                </div>
-                <div class="action-cluster input-actions" aria-label="Collection actions">
-                  <button class="secondary-button input-action-button" id="update-api" type="button">
-                    <span class="material-symbols-outlined button-icon" aria-hidden="true">update</span>
-                    <span class="button-text">Refresh history</span>
-                  </button>
-                  <button class="secondary-button input-action-button" id="load-saved" type="button">
-                    <span class="material-symbols-outlined button-icon" aria-hidden="true">history</span>
-                    <span class="button-text">Restore snapshot</span>
-                  </button>
-                  <button class="secondary-button input-action-button" id="save-browser" type="button">
-                    <span class="material-symbols-outlined button-icon" aria-hidden="true">save</span>
-                    <span class="button-text">Save snapshot</span>
-                  </button>
-                  <button class="ghost-button input-action-button" id="delete-current" type="button">
-                    <span class="material-symbols-outlined button-icon" aria-hidden="true">delete</span>
-                    <span class="button-text">Delete snapshot</span>
-                  </button>
-                </div>
-
-                <label class="checkbox-row toolbar-checkbox">
+              <div class="loader-options">
+                <label class="checkbox-row">
                   <input id="save-after-load" type="checkbox" checked />
-                  <span>Keep a snapshot in this browser</span>
+                  <span>Remember on this device</span>
                 </label>
-              </form>
-
-              <div id="progress-shell" class="progress-shell hidden" aria-live="polite">
-                <div class="progress-head">
-                  <strong id="progress-stage">Loading</strong>
-                  <span id="progress-percent">0%</span>
-                </div>
-                <div class="progress-bar" aria-hidden="true">
-                  <div id="progress-fill"></div>
-                </div>
-                <p id="progress-label" class="body-copy"></p>
-                <p id="progress-meta" class="progress-meta"></p>
+                <button class="text-button" id="load-saved" type="button"><span class="button-text">Open saved copy</span></button>
+                <button class="text-button" id="update-api" type="button"><span class="button-text">Get new plays</span></button>
+                <button class="text-button" id="save-browser" type="button"><span class="button-text">Save on this device</span></button>
+                <button class="text-button" id="delete-current" type="button"><span class="button-text">Delete saved copy</span></button>
               </div>
+            </form>
+          </section>
 
-              <div class="input-status-stack">
-                <p id="loader-status" class="status-line info" role="status" aria-live="polite" aria-atomic="true">Enter a username.</p>
-                <p id="saved-lookup" class="saved-lookup"></p>
-              </div>
-            </section>
+          <div class="loader-feedback">
+            <div id="progress-shell" class="progress-shell hidden">
+              <ul id="load-parts" class="load-parts">
+                <li data-part="plays">
+                  <strong>Plays</strong>
+                  <span class="load-count"></span>
+                  <div class="progress-bar" role="progressbar" aria-label="Plays" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                </li>
+                <li data-part="genres">
+                  <strong>Genres</strong>
+                  <span class="load-count"></span>
+                  <div class="progress-bar" role="progressbar" aria-label="Genres" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                </li>
+              </ul>
+              <p id="progress-label"></p>
+            </div>
+            <p id="loader-status" class="status-line info" role="status" aria-live="polite" aria-atomic="true"></p>
           </div>
-          <aside class="input-benefits" aria-label="Inside your archive">
-            <p class="eyebrow">The tracklist</p>
-            <h2>More than<br /> a play count.</h2>
-            <article>
-              <span>01</span>
-              <div><h3>The usual suspects</h3><p>The artists and records you keep coming back to.</p></div>
-            </article>
-            <article>
-              <span>02</span>
-              <div><h3>The changing seasons</h3><p>Follow your genres, favourites, and listening habits over time.</p></div>
-            </article>
-            <article>
-              <span>03</span>
-              <div><h3>Your own liner notes</h3><p>Save your collection here and return whenever the mood hits.</p></div>
-            </article>
-            <p class="archive-footnote">Made from your scrobbles.<br />Best explored with the music on.</p>
-          </aside>
+
+          <div id="signal" class="signal" aria-hidden="true"></div>
+
+          <section id="home" class="home hidden">
+            <div class="home-head">
+              <h1 class="home-total"><strong id="home-plays"></strong> <span id="home-since"></span></h1>
+              <div class="segmented" role="group" aria-label="Time range">
+                <button type="button" data-home-range="365" aria-pressed="true">Last 12 months</button>
+                <button type="button" data-home-range="all" aria-pressed="false">All time</button>
+              </div>
+            </div>
+            <div id="home-stream" class="home-stream"></div>
+            <div id="home-legend" class="legend-row home-legend"></div>
+            <div class="home-tops">
+              <section><h2>Artists</h2><ol id="home-artists" class="top-list"></ol></section>
+              <section><h2>Albums</h2><ol id="home-albums" class="top-list"></ol></section>
+              <section><h2>Tracks</h2><ol id="home-tracks" class="top-list"></ol></section>
+            </div>
+          </section>
         </section>
 
         <section class="page-view hidden" data-view="cloud">
-          <section class="card section-card section-card--cloud">
+          <section class="panel panel--cloud">
             <form id="cloud-form" class="hidden" aria-hidden="true" novalidate>
               <input id="cloud-username" name="username" type="text" />
-              <button id="cloud-submit" type="submit">Build cloud</button>
+              <button id="cloud-submit" type="submit">Draw map</button>
             </form>
 
-            <div class="section-head">
-              <div>
-                <h2>A neighbourhood of artists</h2>
-                <p id="cloud-summary" class="body-copy">
-                  Bubble size follows playcount. Color groups artists by their strongest shared tag communities.
-                </p>
-              </div>
-            </div>
+            <p id="cloud-summary" class="view-note"></p>
 
-            <div class="meta-grid cloud-meta-grid">
-              <article class="meta-card">
+            <div class="metric-strip">
+              <article class="metric-card">
                 <span>Artists</span>
                 <strong id="cloud-meta-artists">0</strong>
               </article>
-              <article class="meta-card">
+              <article class="metric-card">
                 <span>Connections</span>
                 <strong id="cloud-meta-links">0</strong>
               </article>
-              <article class="meta-card">
-                <span>Clusters</span>
+              <article class="metric-card">
+                <span>Groups</span>
                 <strong id="cloud-meta-clusters">0</strong>
               </article>
-              <article class="meta-card">
-                <span>Lead tag</span>
+              <article class="metric-card">
+                <span>Top tag</span>
                 <strong id="cloud-meta-tag">-</strong>
               </article>
             </div>
@@ -544,16 +375,13 @@
             <div class="cloud-loading hidden" id="cloud-loading" aria-live="polite">
               <span class="cloud-spinner" aria-hidden="true"></span>
               <div>
-                <strong>Building cloud</strong>
-                <p class="progress-meta">Resolving stored artists and similarity links.</p>
+                <strong>Drawing the map</strong>
               </div>
             </div>
 
             <p class="status-line info" id="cloud-status" aria-live="polite" aria-atomic="true"></p>
 
-            <div id="cloud-empty" class="empty-state">
-              Load a user to see the cloud.
-            </div>
+            <div id="cloud-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="cloud-content" class="hidden">
               <div id="cloud-legend" class="legend-row"></div>
@@ -609,15 +437,10 @@
         </section>
 
         <section class="page-view hidden" data-view="rankings">
-          <section class="card section-card section-card--table">
-            <div class="section-head">
-              <div>
-                <h2>Then &amp; now</h2>
-                <p id="rank-summary" class="body-copy"></p>
-              </div>
-            </div>
+          <section class="panel panel--table">
+            <p id="rank-summary" class="view-note"></p>
 
-            <div id="rank-empty" class="empty-state">Load a user to compare rankings.</div>
+            <div id="rank-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="rank-content" class="hidden">
               <div id="rank-metrics" class="metric-strip"></div>
@@ -630,7 +453,7 @@
               <article class="chart-card graph-fullscreen-target" id="rank-growth-chart-card">
                 <div class="chart-head chart-head--with-actions">
                   <div>
-                    <h3>Scrobble Growth by Rank</h3>
+                    <h3>Growth by rank</h3>
                     <p id="rank-growth-summary" class="microcopy"></p>
                   </div>
                   <button class="graph-fullscreen-button" data-fullscreen-target="rank-growth-chart-card" type="button">
@@ -638,30 +461,20 @@
                     <span class="graph-fullscreen-button__label">Full screen</span>
                   </button>
                 </div>
-                <svg id="rank-growth-chart" class="chart-svg" role="img" aria-label="Scrobble growth by rank position"></svg>
+                <svg id="rank-growth-chart" class="chart-svg" role="img" aria-label="Growth in plays by rank position"></svg>
               </article>
             </div>
           </section>
         </section>
 
         <section class="page-view hidden" data-view="treemap">
-          <section class="card section-card">
-            <div class="section-head">
-              <div>
-                <h2>Filed by genre</h2>
-                <p id="treemap-summary" class="body-copy"></p>
-              </div>
-            </div>
-
-            <div class="treemap-toolbar">
-              <p id="treemap-breadcrumb" class="body-copy"></p>
-              <button id="treemap-reset" class="secondary-button hidden" type="button">Reset zoom</button>
-            </div>
+          <section class="panel">
+            <p id="treemap-summary" class="view-note"></p>
 
             <div id="treemap-legend" class="legend-row"></div>
-            <p id="treemap-status" class="subtle-status"></p>
+            <p id="treemap-status" class="view-note"></p>
 
-            <div id="treemap-empty" class="empty-state">Load a user to build the treemap.</div>
+            <div id="treemap-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="treemap-content" class="hidden">
               <div class="treemap-frame graph-fullscreen-target" id="treemap-frame">
@@ -673,6 +486,10 @@
                   <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                   <span class="graph-fullscreen-button__label">Full screen</span>
                 </button>
+                <div class="treemap-toolbar">
+                  <p id="treemap-breadcrumb" class="view-note"></p>
+                  <button id="treemap-reset" class="secondary-button hidden" type="button">Back to all genres</button>
+                </div>
                 <svg id="treemap-svg" class="treemap-svg" role="img" aria-label="Genre treemap"></svg>
               </div>
             </div>
@@ -680,34 +497,49 @@
         </section>
 
         <section class="page-view hidden" data-view="timeline">
-          <section class="card section-card">
-            <div class="section-head">
-              <div>
-                <h2>Your genre timeline</h2>
-                <p id="timeline-summary" class="body-copy"></p>
-              </div>
-            </div>
+          <section class="panel">
+            <p id="timeline-summary" class="view-note"></p>
 
-            <div id="timeline-empty" class="empty-state">Load a user to see the timeline.</div>
+            <div id="timeline-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="timeline-content" class="hidden">
               <div id="timeline-legend" class="legend-row"></div>
 
               <div class="chart-grid">
-                <article class="chart-card graph-fullscreen-target" id="timeline-cumulative-counts-card">
+                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-percentages-card">
                   <div class="chart-head chart-head--with-actions">
-                    <h3>Cumulative Counts</h3>
-                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-cumulative-counts-card" type="button">
+                    <h3>Share of listening</h3>
+                    <button
+                      class="graph-fullscreen-button"
+                      data-fullscreen-target="timeline-rolling-percentages-card"
+                      type="button"
+                    >
                       <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                       <span class="graph-fullscreen-button__label">Full screen</span>
                     </button>
                   </div>
-                  <svg id="timeline-cumulative-counts" class="chart-svg" role="img" aria-label="Cumulative genre counts"></svg>
+                  <svg
+                    id="timeline-rolling-percentages"
+                    class="chart-svg"
+                    role="img"
+                    aria-label="Rolling genre percentages"
+                  ></svg>
+                </article>
+
+                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-counts-card">
+                  <div class="chart-head chart-head--with-actions">
+                    <h3>Plays</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-rolling-counts-card" type="button">
+                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
+                      <span class="graph-fullscreen-button__label">Full screen</span>
+                    </button>
+                  </div>
+                  <svg id="timeline-rolling-counts" class="chart-svg" role="img" aria-label="Rolling genre counts"></svg>
                 </article>
 
                 <article class="chart-card graph-fullscreen-target" id="timeline-cumulative-percentages-card">
                   <div class="chart-head chart-head--with-actions">
-                    <h3>Cumulative Percentages</h3>
+                    <h3>Share, running total</h3>
                     <button
                       class="graph-fullscreen-button"
                       data-fullscreen-target="timeline-cumulative-percentages-card"
@@ -725,35 +557,15 @@
                   ></svg>
                 </article>
 
-                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-counts-card">
+                <article class="chart-card graph-fullscreen-target" id="timeline-cumulative-counts-card">
                   <div class="chart-head chart-head--with-actions">
-                    <h3>Rolling Counts</h3>
-                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-rolling-counts-card" type="button">
+                    <h3>Plays, running total</h3>
+                    <button class="graph-fullscreen-button" data-fullscreen-target="timeline-cumulative-counts-card" type="button">
                       <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                       <span class="graph-fullscreen-button__label">Full screen</span>
                     </button>
                   </div>
-                  <svg id="timeline-rolling-counts" class="chart-svg" role="img" aria-label="Rolling genre counts"></svg>
-                </article>
-
-                <article class="chart-card graph-fullscreen-target" id="timeline-rolling-percentages-card">
-                  <div class="chart-head chart-head--with-actions">
-                    <h3>Rolling Percentages</h3>
-                    <button
-                      class="graph-fullscreen-button"
-                      data-fullscreen-target="timeline-rolling-percentages-card"
-                      type="button"
-                    >
-                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
-                      <span class="graph-fullscreen-button__label">Full screen</span>
-                    </button>
-                  </div>
-                  <svg
-                    id="timeline-rolling-percentages"
-                    class="chart-svg"
-                    role="img"
-                    aria-label="Rolling genre percentages"
-                  ></svg>
+                  <svg id="timeline-cumulative-counts" class="chart-svg" role="img" aria-label="Cumulative genre counts"></svg>
                 </article>
               </div>
             </div>
@@ -761,14 +573,10 @@
         </section>
 
         <section class="page-view hidden" data-view="stats">
-          <section class="card section-card">
-            <div class="section-head">
-              <div>
-                <h2>Plays &amp; discoveries</h2>
-              </div>
-            </div>
+          <section class="panel">
+            
 
-            <div id="stats-empty" class="empty-state">Load a user to see listening stats.</div>
+            <div id="stats-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="stats-content" class="hidden">
               <div id="stats-metrics" class="metric-strip"></div>
@@ -777,7 +585,7 @@
               <div class="chart-grid chart-grid--two">
                 <article class="chart-card graph-fullscreen-target" id="stats-periodic-chart-card">
                   <div class="chart-head chart-head--with-actions">
-                    <h3>Per Period</h3>
+                    <h3>Each period</h3>
                     <button class="graph-fullscreen-button" data-fullscreen-target="stats-periodic-chart-card" type="button">
                       <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                       <span class="graph-fullscreen-button__label">Full screen</span>
@@ -788,7 +596,7 @@
 
                 <article class="chart-card graph-fullscreen-target" id="stats-cumulative-chart-card">
                   <div class="chart-head chart-head--with-actions">
-                    <h3>Cumulative</h3>
+                    <h3>Running total</h3>
                     <button class="graph-fullscreen-button" data-fullscreen-target="stats-cumulative-chart-card" type="button">
                       <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                       <span class="graph-fullscreen-button__label">Full screen</span>
@@ -801,57 +609,11 @@
           </section>
         </section>
 
-        <section class="page-view hidden" data-view="top-time">
-          <section class="card section-card">
-            <div class="section-head">
-              <div>
-                <h2>The favourites, frame by frame</h2>
-                <p id="top-time-summary" class="body-copy"></p>
-              </div>
-            </div>
-
-            <div id="top-time-empty" class="empty-state">Load a user to animate the top items over time.</div>
-
-            <div id="top-time-content" class="hidden">
-              <div id="top-time-metrics" class="metric-strip"></div>
-
-              <article class="chart-card graph-fullscreen-target" id="top-time-chart-card">
-                <div class="chart-head chart-head--with-actions">
-                  <div>
-                    <h3 id="top-time-title">Top items over time</h3>
-                    <p id="top-time-frame-label" class="microcopy"></p>
-                  </div>
-
-                  <div class="chart-head-actions">
-                    <button id="top-time-play" class="secondary-button" type="button">Play</button>
-                    <button class="graph-fullscreen-button" data-fullscreen-target="top-time-chart-card" type="button">
-                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
-                      <span class="graph-fullscreen-button__label">Full screen</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="animation-scrubber-row">
-                  <input id="top-time-scrubber" class="animation-scrubber" type="range" min="0" max="0" step="1" value="0" />
-                  <p id="top-time-step-label" class="microcopy">Frame 0 of 0</p>
-                </div>
-
-                <svg id="top-time-chart" class="chart-svg" role="img" aria-label="Animated top items over time"></svg>
-              </article>
-            </div>
-          </section>
-        </section>
-
         <section class="page-view hidden" data-view="achievers">
-          <section class="card section-card section-card--table">
-            <div class="section-head">
-              <div>
-                <h2>First past the milestone</h2>
-                <p id="achiever-summary" class="body-copy"></p>
-              </div>
-            </div>
+          <section class="panel panel--table">
+            <p id="achiever-summary" class="view-note"></p>
 
-            <div id="achievers-empty" class="empty-state">Load a user to see first achievers.</div>
+            <div id="achievers-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="achievers-content" class="hidden">
               <div id="achiever-metrics" class="metric-strip"></div>
@@ -866,35 +628,25 @@
         </section>
 
         <section class="page-view hidden" data-view="increment">
-          <section class="card section-card section-card--table">
-            <div class="section-head">
-              <div>
-                <h2>Play-count bands</h2>
-                <p id="increment-summary" class="body-copy"></p>
-              </div>
-            </div>
+          <section class="panel panel--table">
+            <p id="increment-summary" class="view-note"></p>
 
-            <div id="increment-empty" class="empty-state">Load a user to see increment analysis.</div>
+            <div id="increment-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="increment-content" class="hidden">
               <div id="increment-metrics" class="metric-strip"></div>
               <article class="chart-card">
-                <svg id="increment-chart" class="chart-svg" role="img" aria-label="Artists by scrobble-count increment"></svg>
+                <svg id="increment-chart" class="chart-svg" role="img" aria-label="Artists by play count"></svg>
               </article>
             </div>
           </section>
         </section>
 
         <section class="page-view hidden" data-view="uniqued">
-          <section class="card section-card section-card--table">
-            <div class="section-head">
-              <div>
-                <h2>Your repeat share</h2>
-                <p id="uniqued-summary" class="body-copy"></p>
-              </div>
-            </div>
+          <section class="panel panel--table">
+            <p id="uniqued-summary" class="view-note"></p>
 
-            <div id="uniqued-empty" class="empty-state">Load a user to see concentration.</div>
+            <div id="uniqued-empty" class="empty-state">Nothing to show yet.</div>
 
             <div id="uniqued-content" class="hidden">
               <div id="uniqued-metrics" class="metric-strip"></div>
@@ -907,16 +659,10 @@
             </div>
           </section>
         </section>
-        <footer class="archive-footer">
-          <span>GRAPH FM / NO. 001</span>
-          <span>For the record.</span>
-          <span>Last.fm listening archive</span>
-        </footer>
-      </main>
-    </div>
+    </main>
 
     <script src="/vendor/d3.min.js?v=20260414-2"></script>
-    <script type="module" src="/js/cloud.js?v=20261014-editorial"></script>
-    <script type="module" src="/js/app.js?v=20261014-editorial"></script>
+    <script type="module" src="/js/cloud.js?v=20261232"></script>
+    <script type="module" src="/js/app.js?v=20261232"></script>
   </body>
 </html>

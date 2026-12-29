@@ -1,14 +1,14 @@
 const d3 = window.d3;
-const CHART_FONT = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const CHART_SURFACE = '#f2efe7';
-const CHART_STROKE = 'rgba(37, 37, 31, 0.28)';
-const CHART_GRID = 'rgba(37, 37, 31, 0.12)';
-const CHART_TEXT = '#25251f';
-const CHART_TEXT_SOFT = '#78796a';
-const CHART_FALLBACK = '#c5432b';
-const CHART_TOOLTIP_BG = '#f2efe7';
-const CHART_TOOLTIP_BORDER = '#25251f';
-const CHART_GUIDE = 'rgba(197, 67, 43, 0.5)';
+const CHART_FONT = "'Radio Canada', sans-serif";
+const CHART_SURFACE = '#ffffff';
+const CHART_STROKE = 'none';
+const CHART_GRID = '#e6e8eb';
+const CHART_TEXT = '#14161a';
+const CHART_TEXT_SOFT = '#5c626b';
+const CHART_FALLBACK = '#2a5bd7';
+const CHART_TOOLTIP_BG = '#ffffff';
+const CHART_TOOLTIP_BORDER = '#14161a';
+const CHART_GUIDE = '#e0261b';
 const HOVER_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 function ensureD3() {
@@ -93,7 +93,7 @@ function drawTooltip(tooltip, options) {
     .attr('y', 0)
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('font-weight', 700)
     .attr('dominant-baseline', 'hanging')
     .text(title);
@@ -113,7 +113,7 @@ function drawTooltip(tooltip, options) {
       .attr('y', 0)
       .attr('fill', CHART_TEXT)
       .attr('font-family', CHART_FONT)
-      .attr('font-size', 11)
+      .attr('font-size', 12.5)
       .attr('dominant-baseline', 'hanging')
       .text(item.text);
   });
@@ -156,8 +156,7 @@ function attachLineHover(chart, options) {
     .append('line')
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', CHART_GUIDE)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GUIDE);
   const markers = hoverLayer.append('g');
   const tooltip = hoverLayer.append('g');
 
@@ -236,8 +235,7 @@ function attachAreaHover(chart, options) {
     .append('line')
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', CHART_GUIDE)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GUIDE);
   const tooltip = hoverLayer.append('g');
 
   chart
@@ -302,8 +300,7 @@ function attachRankGrowthHover(chart, options) {
     .append('line')
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', CHART_GUIDE)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GUIDE);
   const marker = hoverLayer
     .append('circle')
     .attr('r', 4.5)
@@ -348,7 +345,7 @@ function attachRankGrowthHover(chart, options) {
           { color: CHART_FALLBACK, text: `Increase: ${percent}` },
           { color: CHART_TEXT_SOFT, text: `${point.startLabel}: ${formatter(point.startCount)} old` },
           { color: CHART_TEXT, text: `${point.finishLabel}: ${formatter(point.finishCount)} current` },
-          { color: delta >= 0 ? '#19803b' : '#d9362b', text: `Change: ${delta >= 0 ? '+' : ''}${formatter(delta)}` },
+          { color: delta >= 0 ? '#00734c' : '#c22a17', text: `Change: ${delta >= 0 ? '+' : ''}${formatter(delta)}` },
         ],
         pointerX: guideX,
         pointerY,
@@ -454,7 +451,7 @@ function axisText(selection) {
     .selectAll('text')
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11);
+    .attr('font-size', 12.5);
 
   selection.selectAll('line').attr('stroke', CHART_STROKE);
   selection.selectAll('path').attr('stroke', CHART_STROKE);
@@ -526,7 +523,7 @@ export function renderBarChart(svg, options) {
   }
 
   svg.dataset.height = `${Math.max(320, rows.length * 34 + 92)}`;
-  const { height, innerHeight, innerWidth, margin, root } = baseChart(svg, 320, {
+  const { innerHeight, innerWidth, margin, root } = baseChart(svg, 320, {
     bottom: 52,
     left: 112,
     right: 56,
@@ -551,8 +548,7 @@ export function renderBarChart(svg, options) {
     .attr('x2', (tick) => x(tick))
     .attr('y1', 0)
     .attr('y2', innerHeight)
-    .attr('stroke', CHART_GRID)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GRID);
 
   const barGroups = chart
     .append('g')
@@ -574,7 +570,7 @@ export function renderBarChart(svg, options) {
     .attr('y', y.bandwidth() / 2)
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('font-weight', 700)
     .attr('dominant-baseline', 'middle')
     .text((row) => formatter(row.value));
@@ -596,18 +592,9 @@ export function renderBarChart(svg, options) {
     .attr('y', innerHeight + 42)
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('text-anchor', 'end')
     .text(valueLabel);
-
-  root
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', height - 14)
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 10)
-    .text('Bars show how many artists fall into each scrobble-count range.');
 }
 
 export function renderRankGrowthChart(svg, options) {
@@ -623,7 +610,7 @@ export function renderRankGrowthChart(svg, options) {
     return;
   }
 
-  const { height, innerHeight, innerWidth, margin, root } = baseChart(svg, 340, {
+  const { innerHeight, innerWidth, margin, root } = baseChart(svg, 340, {
     bottom: 52,
     left: 64,
     right: 28,
@@ -646,8 +633,7 @@ export function renderRankGrowthChart(svg, options) {
     .attr('x2', innerWidth)
     .attr('y1', (tick) => y(tick))
     .attr('y2', (tick) => y(tick))
-    .attr('stroke', CHART_GRID)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GRID);
 
   chart
     .append('path')
@@ -710,9 +696,9 @@ export function renderRankGrowthChart(svg, options) {
     .attr('transform', 'rotate(-90)')
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('font-weight', 600)
-    .text('Scrobble increase');
+    .text('Growth');
 
   chart
     .append('text')
@@ -720,18 +706,9 @@ export function renderRankGrowthChart(svg, options) {
     .attr('y', innerHeight + 42)
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('text-anchor', 'end')
     .text('Rank position');
-
-  root
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', height - 14)
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 10)
-    .text('Hover anywhere on the chart for exact rank-growth values.');
 }
 
 export function renderLineChart(svg, options) {
@@ -744,7 +721,7 @@ export function renderLineChart(svg, options) {
     return;
   }
 
-  const { height, innerHeight, innerWidth, margin, root } = baseChart(svg, 320);
+  const { innerHeight, innerWidth, margin, root } = baseChart(svg, 320);
   const chart = root.append('g').attr('transform', `translate(${margin.left}, ${margin.top})`);
   const xDomain = d3.extent(points, (point) => point.x);
   const yMax = d3.max(points, (point) => point.y) || 1;
@@ -761,8 +738,7 @@ export function renderLineChart(svg, options) {
     .attr('x2', innerWidth)
     .attr('y1', (tick) => y(tick))
     .attr('y2', (tick) => y(tick))
-    .attr('stroke', CHART_GRID)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GRID);
 
   const line = d3
     .line()
@@ -826,28 +802,9 @@ export function renderLineChart(svg, options) {
     .attr('transform', 'rotate(-90)')
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('font-weight', 600)
     .text(options?.yLabel || 'Count');
-
-  chart
-    .append('text')
-    .attr('x', innerWidth)
-    .attr('y', innerHeight + 40)
-    .attr('fill', CHART_TEXT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
-    .attr('text-anchor', 'end')
-    .text('Date');
-
-  root
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', height - 14)
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 10)
-    .text('Hover anywhere on the chart for exact values.');
 }
 
 export function renderStackedAreaChart(svg, options) {
@@ -867,7 +824,7 @@ export function renderStackedAreaChart(svg, options) {
     return;
   }
 
-  const { height, innerHeight, innerWidth, margin, root } = baseChart(svg, 320);
+  const { innerHeight, innerWidth, margin, root } = baseChart(svg, 320);
   const chart = root.append('g').attr('transform', `translate(${margin.left}, ${margin.top})`);
   const stack = d3.stack().keys(visibleKeys);
   const stackedSeries = stack(rows);
@@ -887,8 +844,7 @@ export function renderStackedAreaChart(svg, options) {
     .attr('x2', innerWidth)
     .attr('y1', (tick) => y(tick))
     .attr('y2', (tick) => y(tick))
-    .attr('stroke', CHART_GRID)
-    .attr('stroke-dasharray', '4 6');
+    .attr('stroke', CHART_GRID);
 
   const area = d3
     .area()
@@ -940,399 +896,7 @@ export function renderStackedAreaChart(svg, options) {
     .attr('transform', 'rotate(-90)')
     .attr('fill', CHART_TEXT)
     .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
+    .attr('font-size', 12.5)
     .attr('font-weight', 600)
-    .text(percent ? 'Share of listens' : 'Listens');
-
-  chart
-    .append('text')
-    .attr('x', innerWidth)
-    .attr('y', innerHeight + 40)
-    .attr('fill', CHART_TEXT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
-    .attr('text-anchor', 'end')
-    .text('Date');
-
-  root
-    .append('text')
-    .attr('x', margin.left)
-    .attr('y', height - 14)
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 10)
-    .text(
-      percent
-        ? 'Hover to inspect the percentage mix on each date bucket.'
-        : 'Hover to inspect the listening totals for each date bucket.',
-    );
-}
-
-function truncateRaceLabel(value, limit = 28) {
-  const text = `${value || ''}`.trim();
-  if (text.length <= limit) {
-    return text;
-  }
-
-  return `${text.slice(0, Math.max(0, limit - 1)).trimEnd()}…`;
-}
-
-const BAR_RACE_CHARTS = new WeakMap();
-
-function measureChartFrame(svg, minHeight = 320) {
-  ensureD3();
-  const width = Math.max(svg.clientWidth || svg.parentElement?.clientWidth || 720, 320);
-  const height = Math.max(Number(svg.dataset.height || 0) || 0, fullscreenAwareChartHeight(svg, minHeight), 220);
-  const root = d3.select(svg);
-  root.attr('viewBox', `0 0 ${width} ${height}`).attr('preserveAspectRatio', 'xMidYMid meet');
-  return {
-    height,
-    root,
-    width,
-  };
-}
-
-function buildBarRaceLayout(svg, rows, topCount) {
-  const slotCount = Math.max(rows.length, Number(topCount) || rows.length, 1);
-  const fullscreenTarget = document.fullscreenElement || document.webkitFullscreenElement || null;
-  const isFullscreen = Boolean(fullscreenTarget && fullscreenTarget.contains(svg));
-  const baseHeight = 440;
-  const extraRowHeight = isFullscreen ? 22 : 17;
-  const maxHeight = isFullscreen ? 1560 : 1180;
-  const frame = measureChartFrame(svg, Math.min(maxHeight, baseHeight + Math.max(0, slotCount - 5) * extraRowHeight));
-  const hasSecondary = rows.some((row) => row.secondary);
-  const longestPrimaryLength =
-    d3.max(rows, (row) => `${row.currentRank}. ${row.label || ''}`.length) || 0;
-  const longestSecondaryLength = d3.max(rows, (row) => `${row.secondary || ''}`.length) || 0;
-  const estimatedPrimaryWidth = longestPrimaryLength * 7.4;
-  const estimatedSecondaryWidth = longestSecondaryLength * 6.3;
-  const estimatedLabelWidth = Math.max(estimatedPrimaryWidth, estimatedSecondaryWidth);
-  const minBarWidth = frame.width < 620 ? 170 : 240;
-  const rightMargin = frame.width < 620 ? 62 : 92;
-  const minLabelMargin = frame.width < 520 ? 112 : 138;
-  const maxLabelMargin = Math.max(minLabelMargin, Math.min(Math.floor(frame.width * 0.34), frame.width - minBarWidth - rightMargin));
-  const margin = {
-    bottom: 46,
-    left: clamp(estimatedLabelWidth + 42, minLabelMargin, maxLabelMargin),
-    right: rightMargin,
-    top: 28,
-  };
-  const innerHeight = frame.height - margin.top - margin.bottom;
-  const innerWidth = frame.width - margin.left - margin.right;
-  const slotHeight = innerHeight / slotCount;
-  const barHeight = Math.min(56, slotHeight * 0.72);
-  const showSecondary = hasSecondary && slotHeight >= 32;
-  const labelOffset = showSecondary ? 7 : 0;
-  const labelLimit = Math.max(20, Math.floor((margin.left - 40) / 7.1));
-  const secondaryLimit = Math.max(20, Math.floor((margin.left - 40) / 6.4));
-  const primaryFontSize = clamp(slotHeight * 0.31, 10, 13.5);
-  const secondaryFontSize = clamp(slotHeight * 0.24, 8, 10.5);
-  const valueFontSize = clamp(slotHeight * 0.28, 9, 12);
-
-  return {
-    ...frame,
-    barHeight,
-    hasSecondary,
-    innerHeight,
-    innerWidth,
-    labelLimit,
-    labelOffset,
-    margin,
-    primaryFontSize,
-    secondaryLimit,
-    secondaryFontSize,
-    showSecondary,
-    slotCount,
-    slotHeight,
-    valueFontSize,
-    yForRank(rank) {
-      return (rank - 1) * slotHeight + (slotHeight - barHeight) / 2;
-    },
-  };
-}
-
-function createBarRaceChart(svg, layout, carry = {}) {
-  const { height, margin, root, width } = layout;
-  root.selectAll('*').remove();
-
-  const background = root
-    .append('rect')
-    .attr('width', width)
-    .attr('height', height)
-    .attr('rx', 0)
-    .attr('fill', CHART_SURFACE)
-    .attr('stroke', CHART_STROKE);
-
-  const chart = root.append('g').attr('class', 'bar-race-chart').attr('transform', `translate(${margin.left}, ${margin.top})`);
-  const grid = chart.append('g').attr('class', 'bar-race-grid');
-  const rowsLayer = chart.append('g').attr('class', 'bar-race-rows');
-  const axis = chart.append('g').attr('class', 'bar-race-axis');
-  const frameText = root
-    .append('text')
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 12)
-    .attr('font-weight', 600);
-  const xLabel = root
-    .append('text')
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 11)
-    .attr('text-anchor', 'end');
-  const footnote = root
-    .append('text')
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', 10);
-
-  const state = {
-    axis,
-    background,
-    chart,
-    footnote,
-    frameText,
-    grid,
-    lastMaxCount: carry.lastMaxCount || 1,
-    lastRowsByKey: new Map(carry.lastRowsByKey || []),
-    layoutKey: '',
-    root,
-    rowsLayer,
-    xLabel,
-  };
-
-  BAR_RACE_CHARTS.set(svg, state);
-  return state;
-}
-
-function raceValueLabelPosition(innerWidth, scaledCount) {
-  if (scaledCount > innerWidth - 44) {
-    return {
-      anchor: 'end',
-      x: Math.max(0, scaledCount - 10),
-    };
-  }
-
-  return {
-    anchor: 'start',
-    x: Math.min(innerWidth - 4, scaledCount + 10),
-  };
-}
-
-function contrastTextColor(fill) {
-  const rgb = d3.rgb(fill);
-  const channels = [rgb.r, rgb.g, rgb.b].map((value) => {
-    const channel = value / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  return luminance < 0.2 ? CHART_SURFACE : CHART_TEXT;
-}
-
-export function renderBarRaceChart(svg, options) {
-  const {
-    animate = true,
-    colors = {},
-    currentFrame = null,
-    durationMs = 240,
-    emptyMessage = 'No data available for this chart.',
-    formatter = numberFormatter,
-    frameLabel = '',
-    topCount = 5,
-  } = options || {};
-  const entries = Array.isArray(currentFrame?.entries) ? currentFrame.entries : [];
-
-  if (!entries.length) {
-    BAR_RACE_CHARTS.delete(svg);
-    renderEmpty(svg, emptyMessage);
-    return;
-  }
-
-  const rows = entries.map((entry, index) => ({
-    ...entry,
-    currentRank: index + 1,
-  }));
-  const layout = buildBarRaceLayout(svg, rows, topCount);
-  const currentMax = d3.max(rows, (entry) => entry.count) || 1;
-  const x = d3.scaleLinear().domain([0, Math.max(currentMax, 1) * 1.08]).range([0, layout.innerWidth]);
-  const tickValues = x.ticks(5);
-  const previousState = BAR_RACE_CHARTS.get(svg);
-  const carryState = {
-    lastMaxCount: previousState?.lastMaxCount || currentMax,
-    lastRowsByKey: previousState?.lastRowsByKey || new Map(),
-  };
-  const layoutKey = [
-    layout.width,
-    layout.height,
-    layout.margin.left,
-    layout.margin.right,
-    layout.slotCount,
-    layout.barHeight,
-  ].join('|');
-
-  let chartState = previousState;
-  if (!chartState || chartState.layoutKey !== layoutKey) {
-    chartState = createBarRaceChart(svg, layout, carryState);
-    chartState.layoutKey = layoutKey;
-  }
-
-  chartState.background.attr('width', layout.width).attr('height', layout.height);
-  chartState.chart.attr('transform', `translate(${layout.margin.left}, ${layout.margin.top})`);
-  chartState.frameText.attr('x', layout.margin.left).attr('y', 18).text(frameLabel);
-  chartState.xLabel.attr('x', layout.width - layout.margin.right).attr('y', 18).text('Listens');
-  chartState.footnote
-    .attr('x', layout.margin.left)
-    .attr('y', layout.height - 14)
-    .text('Use the play control or scrubber to move through ranked snapshots over time.');
-
-  chartState.root.interrupt('bar-race');
-  chartState.grid.selectAll('*').interrupt('bar-race');
-  chartState.rowsLayer.selectAll('*').interrupt('bar-race');
-  chartState.axis.interrupt('bar-race');
-
-  chartState.grid
-    .selectAll('line')
-    .data(tickValues, (tick) => `${tick}`)
-    .join(
-      (enter) =>
-        enter
-          .append('line')
-          .attr('stroke', CHART_GRID)
-          .attr('stroke-dasharray', '4 6')
-          .attr('x1', (tick) => x(tick))
-          .attr('x2', (tick) => x(tick))
-          .attr('y1', 0)
-          .attr('y2', layout.innerHeight),
-      (update) => update,
-      (exit) => exit.remove(),
-    )
-    .attr('x1', (tick) => x(tick))
-    .attr('x2', (tick) => x(tick))
-    .attr('y2', layout.innerHeight);
-
-  chartState.axis.attr('transform', `translate(0, ${layout.innerHeight})`).call(
-    d3.axisBottom(x).ticks(5).tickSizeOuter(0).tickFormat((value) => formatter(Math.round(value))),
-  );
-  axisText(chartState.axis);
-
-  const previousRowsByKey = chartState.lastRowsByKey || new Map();
-  const transition = d3.transition('bar-race').duration(Math.max(0, Number(durationMs) || 0)).ease(d3.easeLinear);
-  const shouldAnimate = animate && durationMs > 0;
-
-  const rowGroups = chartState.rowsLayer.selectAll('g.race-row').data(rows, (row) => row.key);
-  const entering = rowGroups
-    .enter()
-    .append('g')
-    .attr('class', 'race-row')
-    .style('opacity', 0.001)
-    .attr('transform', (row) => {
-      const previousRow = previousRowsByKey.get(row.key);
-      const startRank = previousRow?.currentRank || Math.min(layout.slotCount + 0.6, row.currentRank + 1);
-      return `translate(0, ${layout.yForRank(startRank)})`;
-    });
-
-  entering
-    .append('rect')
-    .attr('class', 'race-row__bar')
-    .attr('x', 0)
-    .attr('y', 0)
-    .attr('width', (row) => x(previousRowsByKey.get(row.key)?.count || 0));
-
-  entering.append('text').attr('class', 'race-row__label-primary');
-  entering.append('text').attr('class', 'race-row__label-secondary');
-  entering.append('text').attr('class', 'race-row__value');
-  entering.append('title');
-
-  rowGroups
-    .exit()
-    .each(function storeExitRow(row) {
-      previousRowsByKey.set(row.key, row);
-    })
-    .transition(transition)
-    .style('opacity', 0)
-    .attr('transform', () => `translate(0, ${layout.yForRank(layout.slotCount + 0.6)})`)
-    .remove();
-
-  const merged = entering.merge(rowGroups).sort((left, right) => left.currentRank - right.currentRank);
-
-  merged
-    .select('.race-row__bar')
-    .attr('height', layout.barHeight)
-    .attr('rx', 0)
-    .attr('fill', (row) => colors[row.key] || CHART_FALLBACK)
-    .attr('fill-opacity', 0.9)
-    .attr('stroke', CHART_SURFACE);
-
-  merged
-    .select('.race-row__label-primary')
-    .attr('x', -12)
-    .attr('y', layout.barHeight / 2 - layout.labelOffset)
-    .attr('fill', CHART_TEXT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', layout.primaryFontSize)
-    .attr('font-weight', 700)
-    .attr('text-anchor', 'end')
-    .attr('dominant-baseline', 'middle')
-    .text((row) => `${row.currentRank}. ${truncateRaceLabel(row.label, layout.labelLimit)}`);
-
-  merged
-    .select('.race-row__label-secondary')
-    .attr('x', -12)
-    .attr('y', layout.barHeight / 2 + 12)
-    .attr('fill', CHART_TEXT_SOFT)
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', layout.secondaryFontSize)
-    .attr('font-weight', 500)
-    .attr('text-anchor', 'end')
-    .attr('dominant-baseline', 'middle')
-    .style('display', (row) => (layout.showSecondary && row.secondary ? null : 'none'))
-    .text((row) => (layout.showSecondary && row.secondary ? truncateRaceLabel(row.secondary, layout.secondaryLimit) : ''));
-
-  merged
-    .select('.race-row__value')
-    .attr('y', layout.barHeight / 2)
-    .attr('fill', (row) =>
-      raceValueLabelPosition(layout.innerWidth, x(row.count)).anchor === 'end'
-        ? contrastTextColor(colors[row.key] || CHART_FALLBACK)
-        : CHART_TEXT,
-    )
-    .attr('font-family', CHART_FONT)
-    .attr('font-size', layout.valueFontSize)
-    .attr('font-weight', 700)
-    .attr('dominant-baseline', 'middle');
-
-  merged.select('title').text((row) => `${row.label}${row.secondary ? ` — ${row.secondary}` : ''}: ${formatter(row.count)}`);
-
-  if (shouldAnimate) {
-    merged.transition(transition).style('opacity', 1).attr('transform', (row) => `translate(0, ${layout.yForRank(row.currentRank)})`);
-
-    merged
-      .select('.race-row__bar')
-      .transition(transition)
-      .attr('width', (row) => x(row.count));
-
-    merged
-      .select('.race-row__value')
-      .transition(transition)
-      .attr('x', (row) => raceValueLabelPosition(layout.innerWidth, x(row.count)).x)
-      .attr('text-anchor', (row) => raceValueLabelPosition(layout.innerWidth, x(row.count)).anchor)
-      .tween('text', function tweenValue(row) {
-        const previousCount = previousRowsByKey.get(row.key)?.count || 0;
-        const interpolate = d3.interpolateNumber(previousCount, row.count);
-
-        return (tick) => {
-          this.textContent = formatter(Math.round(interpolate(tick)));
-        };
-      });
-  } else {
-    merged.style('opacity', 1).attr('transform', (row) => `translate(0, ${layout.yForRank(row.currentRank)})`);
-    merged.select('.race-row__bar').attr('width', (row) => x(row.count));
-    merged
-      .select('.race-row__value')
-      .attr('x', (row) => raceValueLabelPosition(layout.innerWidth, x(row.count)).x)
-      .attr('text-anchor', (row) => raceValueLabelPosition(layout.innerWidth, x(row.count)).anchor)
-      .text((row) => formatter(row.count));
-  }
-
-  chartState.lastMaxCount = currentMax;
-  chartState.lastRowsByKey = new Map(rows.map((row) => [row.key, { ...row }]));
+    .text(percent ? 'Share of plays' : 'Plays');
 }
