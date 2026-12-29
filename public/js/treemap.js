@@ -210,7 +210,7 @@ function createTreemapLayout(width, height, paddingInner = 6) {
 }
 
 function renderGenreContents(group, node, dimensions) {
-  const { fill, mode, onClick } = dimensions;
+  const { cursor = 'zoom-in', fill, mode, onClick } = dimensions;
   const groupWidth = Math.max(dimensions.width, 0);
   const groupHeight = Math.max(dimensions.height, 0);
   const groupFill = isRankMovementMode(mode) ? rankHeatColor(averageGenreDelta(node.data.children || [])) : fill;
@@ -238,7 +238,7 @@ function renderGenreContents(group, node, dimensions) {
     .attr('stroke-width', 1.8);
 
   if (onClick) {
-    group.style('cursor', 'zoom-in').on('click', (event) => {
+    group.style('cursor', cursor).on('click', (event) => {
       event.stopPropagation();
       onClick(node.data.name);
     });
@@ -286,7 +286,7 @@ function renderGenreContents(group, node, dimensions) {
     .text((artistNode) => leafTooltip(artistNode));
 
   if (onClick) {
-    artistLayer.style('cursor', 'zoom-in');
+    artistLayer.style('cursor', cursor);
   }
 
   artistLayer.each(function renderLeafLabels(artistNode) {
@@ -428,9 +428,10 @@ export function renderTreemap(svg, tree, mode, options = {}) {
     const focusedGroup = canvas.append('g').attr('class', 'genre-focus');
     renderGenreContents(focusedGroup, focusedGenre, {
       fill: genreScale(focusedGenre.data.name),
+      cursor: 'zoom-out',
       height: innerHeight,
       mode,
-      onClick: null,
+      onClick: onResetZoom,
       width: innerWidth,
     });
     return;

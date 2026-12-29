@@ -391,39 +391,56 @@ body[data-route='input'] .app-main {
   margin-top: 18px;
 }
 
-.progress-shell {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 16px;
-  font-variant-numeric: tabular-nums;
+.loader-feedback > .progress-shell:not(.hidden) {
+  width: min(100%, 860px);
 }
 
-.progress-head {
-  display: contents;
+.progress-shell p:empty {
+  display: none;
 }
 
 .progress-shell p {
-  grid-column: 1 / -1;
-  min-height: 1.45em;
+  margin-top: 14px;
   color: var(--ink-soft);
 }
 
+.load-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.load-steps li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 8px 12px;
+}
+
+.load-steps li[data-state='next'] :is(strong, .load-count) {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
 .progress-bar {
-  display: none;
   grid-column: 1 / -1;
   height: 6px;
-  margin: 6px 0;
   background: var(--line);
 }
 
-#progress-fill {
+.progress-bar i {
+  display: block;
+  width: 0;
   height: 100%;
   background: var(--needle);
 }
 
-/* The first load shows progress in the wave itself; refreshes get a plain bar. */
-[data-loaded] .progress-bar {
-  display: block;
+.load-steps li[data-state='done'] .progress-bar i {
+  background: var(--ink);
 }
 
 .status-line.warning,
@@ -642,10 +659,9 @@ body[data-route='input'] .app-main {
 
 body[data-route='cloud'] .filters-cloud,
 body[data-route='rankings'] .filters-rankings,
-body:is([data-route='treemap'], [data-route='timeline'], [data-route='top-time'], [data-route='stats'], [data-route='increment'], [data-route='achievers']) .filters-shared-range,
+body:is([data-route='treemap'], [data-route='timeline'], [data-route='stats'], [data-route='increment'], [data-route='achievers']) .filters-shared-range,
 body[data-route='treemap'] .filters-treemap,
 body[data-route='timeline'] .filters-timeline,
-body[data-route='top-time'] .filters-top-time,
 body[data-route='stats'] .filters-stats,
 body[data-route='increment'] .filters-increment,
 body[data-route='achievers'] .filters-achievers,
@@ -859,11 +875,6 @@ input[type='range'] {
   color: var(--ink-soft);
 }
 
-.chart-head-actions {
-  display: flex;
-  gap: 8px;
-}
-
 .chart-svg,
 .treemap-svg,
 .cloud-svg {
@@ -963,39 +974,20 @@ input[type='range'] {
   background: var(--page);
 }
 
-/* Keep the full-screen control out of the way of the blocks underneath it. */
+/* The full-screen control sits at the end of the toolbar, clear of the blocks. */
 .treemap-frame:not(:fullscreen) .graph-fullscreen-button {
-  top: -52px;
+  top: 0;
   right: 0;
 }
 
+.treemap-frame:fullscreen .graph-fullscreen-button {
+  top: 24px;
+  right: 24px;
+}
+
 .treemap-toolbar {
+  margin-bottom: 12px;
   padding-right: 52px;
-}
-
-.animation-scrubber-row {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.animation-scrubber {
-  flex: 1;
-  min-width: 0;
-}
-
-.animation-scrubber-row p {
-  color: var(--ink-soft);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-#top-time-play {
-  min-width: 84px;
-  border-color: var(--ink);
-  background: var(--ink);
-  color: #ffffff;
 }
 
 /* Artist map */
@@ -1143,6 +1135,10 @@ input[type='range'] {
   .app-main {
     gap: 18px;
     padding-top: 22px;
+  }
+
+  .load-steps {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .loader-row input,

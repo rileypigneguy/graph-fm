@@ -16,7 +16,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=close,close_fullscreen,open_in_full&display=block"
     />
-    <link rel="stylesheet" href="/styles.css?v=20261229" />
+    <link rel="stylesheet" href="/styles.css?v=20261230" />
   </head>
   <body data-route="input" data-boot>
     <header class="masthead">
@@ -31,7 +31,6 @@
       <div class="dial-track">
           <button class="dial-stop active" data-route="input" type="button">Overview</button>
           <button class="dial-stop" data-route="rankings" type="button">Rankings</button>
-          <button class="dial-stop" data-route="top-time" type="button">Chart race</button>
           <button class="dial-stop" data-route="timeline" type="button">Genres over time</button>
           <button class="dial-stop" data-route="treemap" type="button">Genre map</button>
           <button class="dial-stop" data-route="cloud" type="button">Artist map</button>
@@ -172,64 +171,6 @@
               </label>
             </div>
 
-            <div class="filter-group filters-top-time">
-              <label class="compact-field">
-                <span>Type</span>
-                <select id="top-time-type">
-                  <option value="artist" selected>Artists</option>
-                  <option value="album">Albums</option>
-                  <option value="track">Tracks</option>
-                  <option value="genre">Genres</option>
-                  <option value="parentGenre">Genre families</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Top</span>
-                <input id="top-time-top" type="number" min="1" max="50" step="1" value="5" />
-              </label>
-
-              <label class="compact-field">
-                <span>Step</span>
-                <select id="top-time-period">
-                  <option value="week">Week</option>
-                  <option value="month" selected>Month</option>
-                  <option value="quarter">Quarter</option>
-                  <option value="year">Year</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Mode</span>
-                <select id="top-time-mode">
-                  <option value="cumulative" selected>Running total</option>
-                  <option value="rolling">Rolling</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Window</span>
-                <select id="top-time-window">
-                  <option value="month">Month</option>
-                  <option value="quarter">Quarter</option>
-                  <option value="year" selected>Year</option>
-                </select>
-              </label>
-
-              <label class="compact-field">
-                <span>Speed</span>
-                <select id="top-time-speed">
-                  <option value="0.1">0.1x</option>
-                  <option value="0.25">0.25x</option>
-                  <option value="0.5">0.5x</option>
-                  <option value="1" selected>1x</option>
-                  <option value="1.5">1.5x</option>
-                  <option value="2">2x</option>
-                  <option value="3">3x</option>
-                </select>
-              </label>
-            </div>
-
             <div class="filter-group filters-achievers">
               <label class="compact-field">
                 <span>Plays to reach</span>
@@ -365,12 +306,19 @@
           </section>
 
           <div class="loader-feedback">
-            <div id="progress-shell" class="progress-shell hidden" aria-live="polite">
-              <div class="progress-head">
-                <strong id="progress-stage">Loading</strong>
-                <span id="progress-percent">0%</span>
-              </div>
-              <div class="progress-bar" aria-hidden="true"><div id="progress-fill"></div></div>
+            <div id="progress-shell" class="progress-shell hidden">
+              <ol id="load-steps" class="load-steps">
+                <li data-step="plays">
+                  <strong>1. Get your plays</strong>
+                  <span class="load-count"></span>
+                  <div class="progress-bar" role="progressbar" aria-label="Plays" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                </li>
+                <li data-step="genres">
+                  <strong>2. Find their genres</strong>
+                  <span class="load-count"></span>
+                  <div class="progress-bar" role="progressbar" aria-label="Genres" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+                </li>
+              </ol>
               <p id="progress-label"></p>
             </div>
             <p id="loader-status" class="status-line info" role="status" aria-live="polite" aria-atomic="true"></p>
@@ -522,11 +470,6 @@
           <section class="panel">
             <p id="treemap-summary" class="view-note"></p>
 
-            <div class="treemap-toolbar">
-              <p id="treemap-breadcrumb" class="view-note"></p>
-              <button id="treemap-reset" class="secondary-button hidden" type="button">Show all genres</button>
-            </div>
-
             <div id="treemap-legend" class="legend-row"></div>
             <p id="treemap-status" class="view-note"></p>
 
@@ -542,6 +485,10 @@
                   <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
                   <span class="graph-fullscreen-button__label">Full screen</span>
                 </button>
+                <div class="treemap-toolbar">
+                  <p id="treemap-breadcrumb" class="view-note"></p>
+                  <button id="treemap-reset" class="secondary-button hidden" type="button">Back to all genres</button>
+                </div>
                 <svg id="treemap-svg" class="treemap-svg" role="img" aria-label="Genre treemap"></svg>
               </div>
             </div>
@@ -661,42 +608,6 @@
           </section>
         </section>
 
-        <section class="page-view hidden" data-view="top-time">
-          <section class="panel">
-            <p id="top-time-summary" class="view-note"></p>
-
-            <div id="top-time-empty" class="empty-state">Nothing to show yet.</div>
-
-            <div id="top-time-content" class="hidden">
-              <div id="top-time-metrics" class="metric-strip"></div>
-
-              <article class="chart-card graph-fullscreen-target" id="top-time-chart-card">
-                <div class="chart-head chart-head--with-actions">
-                  <div>
-                    <h3 id="top-time-title">Top items over time</h3>
-                    <p id="top-time-frame-label" class="microcopy"></p>
-                  </div>
-
-                  <div class="chart-head-actions">
-                    <button id="top-time-play" class="secondary-button" type="button">Play</button>
-                    <button class="graph-fullscreen-button" data-fullscreen-target="top-time-chart-card" type="button">
-                      <span class="material-symbols-outlined graph-fullscreen-button__icon" aria-hidden="true">open_in_full</span>
-                      <span class="graph-fullscreen-button__label">Full screen</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div class="animation-scrubber-row">
-                  <input id="top-time-scrubber" class="animation-scrubber" type="range" min="0" max="0" step="1" value="0" />
-                  <p id="top-time-step-label" class="microcopy">Frame 0 of 0</p>
-                </div>
-
-                <svg id="top-time-chart" class="chart-svg" role="img" aria-label="Animated top items over time"></svg>
-              </article>
-            </div>
-          </section>
-        </section>
-
         <section class="page-view hidden" data-view="achievers">
           <section class="panel panel--table">
             <p id="achiever-summary" class="view-note"></p>
@@ -750,7 +661,7 @@
     </main>
 
     <script src="/vendor/d3.min.js?v=20260414-2"></script>
-    <script type="module" src="/js/cloud.js?v=20261229"></script>
-    <script type="module" src="/js/app.js?v=20261229"></script>
+    <script type="module" src="/js/cloud.js?v=20261230"></script>
+    <script type="module" src="/js/app.js?v=20261230"></script>
   </body>
 </html>

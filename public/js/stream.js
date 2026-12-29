@@ -1,10 +1,18 @@
-import { SERIES_COLORS } from './analytics.js?v=20261229';
+import { SERIES_COLORS } from './analytics.js?v=20261230';
 
 const d3 = window.d3;
 const OTHER_COLOR = '#c9ced4';
-const GREY_BANDS = ['#e3e6ea', '#eceef1'];
+const PALE_BANDS = ['#eff1f3', '#f5f6f7'];
+const GREY_BANDS = ['#c6cbd2', '#d6dade'];
 const DEMO_GENRES = ['shoegaze', 'hip-hop', 'jazz', 'techno', 'folk', 'pop', 'ambient', 'soul'];
 const DEMO_POINTS = 64;
+// Biggest band in the middle, the rest outward.
+const BAND_ORDER = [3, 4, 2, 5, 1, 6, 0, 7];
+const EMPTY_WEIGHT = 0.3;
+const LABEL_LIMIT = 22;
+const MIN_LABEL_SIZE = 11;
+// Long enough to read a name before it can change.
+const BAND_HOLD_MS = 700;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function labelInk(fill) {
@@ -35,25 +43,39 @@ function demoParams(seed) {
 }
 
 /**
- * The landing page wave. Every username bends it into a different shape, and
- * while a history downloads the colour fills in from the left as real progress.
+ * The landing page wave. Every username bends it into a different shape. While
+ * a history loads, the plays step draws it in grey from the left and the
+ * genres step colours it in, with bands named after what has arrived so far.
  */
 export function createSignal(container) {
-  let params = demoParams('');
-  let target = params;
+  let shape = demoParams('');
+  let params = shape;
+  let stage = 'idle';
+  let bandKind = 'idle';
+  let bands = DEMO_GENRES.map((label, index) => ({ label, weight: shape[index][0] }));
+  let pending = null;
+  let changedAt = 0;
   let running = false;
   let frame = 0;
   let clock = 0;
   let lastTime = 0;
   let size = { height: 0, width: 0 };
+  let progress = { colour: 1, grey: 1 };
+  let labelEase = 1;
+  let fadeStep = 1;
+  const labels = DEMO_GENRES.map((text) => ({ alpha: 1, at: DEMO_POINTS / 2, text }));
 
   const svg = d3.select(container).append('svg');
-  const clip = svg.append('clipPath').attr('id', 'signal-clip').append('rect').attr('y', 0).attr('x', 0);
-  const grey = svg.append('g');
-  const colour = svg.append('g').attr('clip-path', 'url(#signal-clip)');
-  let progress = 1;
-  let labelEase = 1;
-  const labelAt = DEMO_GENRES.map(() => 0);
+  const clips = Object.fromEntries(
+    ['grey', 'colour'].map((name) => [
+      name,
+      svg.append('clipPath').attr('id', `signal-${name}`).append('rect').attr('x', 0).attr('y', 0),
+    ]),
+  );
+  const pale = svg.append('g');
+  const grey = svg.append('g').attr('clip-path', 'url(#signal-grey)');
+  const names = svg.append('g').attr('fill', '#14161a');
+  const colour = svg.append('g').attr('clip-path', 'url(#signal-colour)');
 
   function draw() {
     const { height, width } = size;
@@ -75,48 +97,150 @@ export function createSignal(container) {
     const y = d3.scaleLinear([-reach, reach], [height, 0]);
     const area = d3.area((_, index) => x(index), (point) => y(point[0]), (point) => y(point[1])).curve(d3.curveBasis);
 
-    grey.selectAll('path').data(series).join('path').attr('fill', (_, index) => GREY_BANDS[index % 2]).attr('d', area);
-    colour.selectAll('path').data(series).join('path').attr('fill', (_, index) => SERIES_COLORS[index]).attr('d', area);
+    for (const [layer, fill] of [
+      [pale, (_, index) => PALE_BANDS[index % 2]],
+      [grey, (_, index) => GREY_BANDS[index % 2]],
+      [colour, (_, index) => SERIES_COLORS[index]],
+    ]) {
+      layer.selectAll('path').data(series).join('path').attr('fill', fill).attr('d', area);
+    }
 
-    const labels = series.map((band, index) => {
-      // Drift each name toward the thickest part of its band.
-      const inset = Math.ceil((70 / width) * DEMO_POINTS);
-      const thickest = d3.maxIndex(band, (point, i) => (i < inset || i > DEMO_POINTS - 1 - inset ? 0 : point[1] - point[0]));
-      labelAt[index] += (thickest - labelAt[index]) * labelEase;
-      const at = Math.round(labelAt[index]);
-      const top = y(band[at][1]);
-      const bottom = y(band[at][0]);
-      return { index, room: bottom - top, x: x(labelAt[index]), y: (top + bottom) / 2 };
-    });
     const fontSize = width < 600 ? 15 : 22;
-    colour
-      .selectAll('text')
-      .data(labels)
-      .join('text')
-      .attr('x', (label) => label.x)
-      .attr('y', (label) => label.y)
-      .attr('dy', '0.32em')
-      .attr('text-anchor', 'middle')
-      .attr('font-size', fontSize)
-      .attr('fill', (label) => labelInk(SERIES_COLORS[label.index]))
-      .attr('opacity', (label) => Math.max(0, Math.min(1, (label.room - fontSize * 1.5) / 10)))
-      .text((label) => DEMO_GENRES[label.index]);
+    const placed = series.map((band, index) => {
+      const label = labels[index];
+      const wanted = bands[index]?.label || '';
+      if (label.text !== wanted) {
+        // Fade the old name out before the new one fades in.
+        label.alpha = Math.max(0, label.alpha - fadeStep);
+        if (!label.alpha) {
+          label.text = wanted;
+          label.fresh = true;
+        }
+      } else {
+        label.alpha = Math.min(1, label.alpha + fadeStep);
+      }
+
+      // Drift each name toward the spot where its band has the most clear height for it.
+      const half = Math.min((label.text.length * fontSize * 0.56) / 2, width / 2 - 12);
+      const reachPoints = Math.ceil((half / width) * DEMO_POINTS);
+      const inset = Math.min(reachPoints + 2, DEMO_POINTS / 2 - 1);
+      const fit = (centre) => {
+        const under = band.slice(Math.max(0, centre - reachPoints), centre + reachPoints + 1);
+        const top = d3.max(under, (point) => y(point[1]));
+        const bottom = d3.min(under, (point) => y(point[0]));
+        return { middle: (top + bottom) / 2, room: bottom - top };
+      };
+      const best = d3.greatest(d3.range(inset, DEMO_POINTS - inset), (centre) => fit(centre).room);
+      // A new name starts where it fits; after that it follows the band.
+      label.at += (best - label.at) * (label.fresh ? 1 : labelEase);
+      label.fresh = false;
+      const at = Math.max(inset, Math.min(label.at, DEMO_POINTS - 1 - inset));
+      // Blend the two nearest points so the name glides instead of stepping.
+      const from = fit(Math.floor(at));
+      const to = fit(Math.ceil(at));
+      const blend = at % 1;
+      const room = from.room + (to.room - from.room) * blend;
+      return {
+        fill: labelInk(SERIES_COLORS[index]),
+        opacity: label.alpha * Math.max(0, Math.min(1, (room - MIN_LABEL_SIZE) / 6)),
+        // Shrink to fit a thin band before giving up on the name.
+        size: Math.max(MIN_LABEL_SIZE, Math.min(fontSize, room * 0.85)),
+        text: label.text,
+        x: x(at),
+        y: from.middle + (to.middle - from.middle) * blend,
+      };
+    });
+
+    for (const layer of [names, colour]) {
+      layer
+        .selectAll('text')
+        .data(placed)
+        .join('text')
+        .attr('x', (label) => label.x)
+        .attr('y', (label) => label.y)
+        .attr('dy', '0.32em')
+        .attr('text-anchor', 'middle')
+        .attr('font-size', (label) => label.size)
+        .attr('opacity', (label) => label.opacity)
+        .text((label) => label.text);
+    }
+    colour.selectAll('text').attr('fill', (label) => label.fill);
+  }
+
+  function syncClips() {
+    for (const [name, rect] of Object.entries(clips)) {
+      rect.attr('height', size.height).attr('width', size.width * progress[name]);
+    }
   }
 
   function measure() {
     size = { height: container.clientHeight, width: container.clientWidth };
     svg.attr('viewBox', `0 0 ${size.width} ${size.height}`);
-    clip.attr('height', size.height).attr('width', size.width * progress);
+    syncClips();
     draw();
+  }
+
+  function targetParams() {
+    return shape.map(([, ...rest], index) => [bands[index]?.weight ?? EMPTY_WEIGHT, ...rest]);
+  }
+
+  /** Without animation there are no frames to ease over, so jump to the end state. */
+  function settle() {
+    if (reducedMotion.matches) {
+      params = targetParams();
+      labelEase = 1;
+      fadeStep = 1;
+      draw();
+      draw();
+    }
+  }
+
+  function applyPending() {
+    if (!pending) {
+      return;
+    }
+    const { items, kind } = pending;
+    pending = null;
+    changedAt = window.performance.now();
+
+    // A name stays in its band for as long as it stays in the top eight.
+    const next = kind === bandKind ? [...bands] : DEMO_GENRES.map(() => null);
+    const byLabel = new Map(items.map((item) => [item.label, item]));
+    for (const [index, band] of next.entries()) {
+      next[index] = band && byLabel.has(band.key) ? { ...band, weight: byLabel.get(band.key).weight } : null;
+      if (next[index]) {
+        byLabel.delete(band.key);
+      }
+    }
+    const free = BAND_ORDER.filter((index) => !next[index]);
+    for (const item of byLabel.values()) {
+      const label = item.label.length > LABEL_LIMIT ? `${item.label.slice(0, LABEL_LIMIT - 1).trimEnd()}…` : item.label;
+      next[free.shift()] = { key: item.label, label, weight: item.weight };
+    }
+    bands = next;
+    bandKind = kind;
+    settle();
+  }
+
+  function resetBands() {
+    pending = null;
+    bandKind = 'idle';
+    bands = DEMO_GENRES.map((label, index) => ({ label, weight: shape[index][0] }));
+    settle();
   }
 
   function tick(now) {
     const delta = Math.max(0, Math.min((now - lastTime) / 1000, 0.1));
     lastTime = now;
     clock += delta;
+    if (pending && now - changedAt > BAND_HOLD_MS) {
+      applyPending();
+    }
+    const target = targetParams();
     const ease = 1 - Math.exp(-delta * 5);
     params = params.map((band, i) => band.map((value, j) => value + (target[i][j] - value) * ease));
     labelEase = 1 - Math.exp(-delta * 1.5);
+    fadeStep = delta * 5;
     draw();
     frame = window.requestAnimationFrame(tick);
   }
@@ -124,9 +248,21 @@ export function createSignal(container) {
   new ResizeObserver(measure).observe(container);
 
   return {
-    setProgress(ratio) {
-      progress = ratio;
-      clip.attr('width', size.width * ratio);
+    /** The colour each of the listener's genres ended up with. */
+    genreColors() {
+      applyPending();
+      return bandKind === 'genres'
+        ? Object.fromEntries(bands.flatMap((band, index) => (band ? [[band.key, SERIES_COLORS[index]]] : [])))
+        : {};
+    },
+    /** Names the bands after `items` ({ label, weight }), keeping the eight heaviest. */
+    setBands(kind, items) {
+      const top = [...items].sort((left, right) => right.weight - left.weight).slice(0, DEMO_GENRES.length);
+      const heaviest = top[0]?.weight || 1;
+      pending = { items: top.map(({ label, weight }) => ({ label, weight: 0.45 + 1.1 * Math.sqrt(weight / heaviest) })), kind };
+      if (kind !== bandKind || !running || reducedMotion.matches) {
+        applyPending();
+      }
     },
     setRunning(next) {
       if (next === running) {
@@ -139,11 +275,23 @@ export function createSignal(container) {
         frame = window.requestAnimationFrame(tick);
       }
     },
+    /** 'plays' draws the wave, 'genres' colours it in, 'idle' shows the example. */
+    setStage(next, ratio = 1) {
+      if (next === 'plays' && stage === 'idle') {
+        // Nothing is known yet, so drop the example names.
+        bands = DEMO_GENRES.map((_, index) => ({ key: '', label: '', weight: shape[index][0] }));
+        settle();
+      } else if (next === 'idle' && stage !== 'idle') {
+        resetBands();
+      }
+      stage = next;
+      progress = { colour: next === 'idle' ? 1 : next === 'genres' ? ratio : 0, grey: next === 'plays' ? ratio : 1 };
+      syncClips();
+    },
     tune(username) {
-      target = demoParams(username.trim().toLowerCase());
-      if (reducedMotion.matches) {
-        params = target;
-        draw();
+      shape = demoParams(username.trim().toLowerCase());
+      if (stage === 'idle') {
+        resetBands();
       }
     },
   };

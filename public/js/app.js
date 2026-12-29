@@ -4,7 +4,6 @@ import {
   buildFirstAchievers,
   buildGenreTimeline,
   buildListeningStats,
-  buildTopItemsAnimation,
   buildTreemapTree,
   buildUniqued,
   dateInputToEndTimestamp,
@@ -17,8 +16,8 @@ import {
   sortTracksAscending,
   timestampToDateInput,
   tracksInWindow,
-} from './analytics.js?v=20261229';
-import { renderBarChart, renderBarRaceChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261229';
+} from './analytics.js?v=20261230';
+import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261230';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -30,8 +29,8 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { createSignal, renderGenreStream } from './stream.js?v=20261229';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261229';
+import { createSignal, renderGenreStream } from './stream.js?v=20261230';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261230';
 
 const ROUTE_META = {
   achievers: { description: 'Who reached the mark first.', title: 'Milestones' },
@@ -41,14 +40,12 @@ const ROUTE_META = {
   rankings: { description: '', title: 'Rankings' },
   stats: { description: '', title: 'Listening log' },
   timeline: { description: '', title: 'Genres over time' },
-  'top-time': { description: '', title: 'Chart race' },
   treemap: { description: '', title: 'Genre map' },
   uniqued: { description: 'Artists with the most entries in your top songs or albums.', title: 'Repeat share' },
 };
 
 const DAY_SECONDS = 24 * 60 * 60;
 const COMPLETE_DATE_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
-const TOP_TIME_MAX_ITEMS = 50;
 
 const state = {
   achieverThreshold: 100,
@@ -68,15 +65,6 @@ const state = {
   statsSelectedKeys: [],
   statsPeriod: 'week',
   tagRequestId: 0,
-  topTimeFrameIndex: 0,
-  topTimeMode: 'cumulative',
-  topTimePeriod: 'month',
-  topTimePlaying: false,
-  topTimeSignature: '',
-  topTimeSpeed: 1,
-  topTimeTop: 5,
-  topTimeType: 'artist',
-  topTimeWindow: 'year',
   tableSorts: {
     achievers: { direction: 'asc', key: 'rank' },
     rankings: { direction: 'asc', key: 'finishRank' },
@@ -131,11 +119,9 @@ const elements = {
   loaderStatus: document.querySelector('#loader-status'),
   pageDescription: document.querySelector('#page-description'),
   pageTitle: document.querySelector('#page-title'),
-  progressFill: document.querySelector('#progress-fill'),
+  loadSteps: document.querySelector('#load-steps'),
   progressLabel: document.querySelector('#progress-label'),
-  progressPercent: document.querySelector('#progress-percent'),
   progressShell: document.querySelector('#progress-shell'),
-  progressStage: document.querySelector('#progress-stage'),
   rankBody: document.querySelector('#rank-body'),
   rankCompareDate: document.querySelector('#rank-compare-date'),
   rankContent: document.querySelector('#rank-content'),
@@ -158,22 +144,6 @@ const elements = {
   statsMetrics: document.querySelector('#stats-metrics'),
   statsPeriodicChart: document.querySelector('#stats-periodic-chart'),
   statsPeriod: document.querySelector('#stats-period'),
-  topTimeChart: document.querySelector('#top-time-chart'),
-  topTimeContent: document.querySelector('#top-time-content'),
-  topTimeEmpty: document.querySelector('#top-time-empty'),
-  topTimeFrameLabel: document.querySelector('#top-time-frame-label'),
-  topTimeMetrics: document.querySelector('#top-time-metrics'),
-  topTimeMode: document.querySelector('#top-time-mode'),
-  topTimePeriod: document.querySelector('#top-time-period'),
-  topTimePlay: document.querySelector('#top-time-play'),
-  topTimeScrubber: document.querySelector('#top-time-scrubber'),
-  topTimeSpeed: document.querySelector('#top-time-speed'),
-  topTimeStepLabel: document.querySelector('#top-time-step-label'),
-  topTimeSummary: document.querySelector('#top-time-summary'),
-  topTimeTitle: document.querySelector('#top-time-title'),
-  topTimeTop: document.querySelector('#top-time-top'),
-  topTimeType: document.querySelector('#top-time-type'),
-  topTimeWindow: document.querySelector('#top-time-window'),
   timelineContent: document.querySelector('#timeline-content'),
   timelineCumulativeCounts: document.querySelector('#timeline-cumulative-counts'),
   timelineCumulativePercentages: document.querySelector('#timeline-cumulative-percentages'),
@@ -208,19 +178,9 @@ const elements = {
   views: [...document.querySelectorAll('.page-view')],
 };
 
-const VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const MONTH_VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
-const YEAR_VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { year: 'numeric' });
-const TOP_TIME_PLAYBACK_BASE_MS = 900;
-const TOP_TIME_PLAYBACK_MIN_MS = 140;
 const signal = createSignal(document.querySelector('#signal'));
 let homeColors = {};
-let topTimeTimer = null;
-let topTimeAnimationCache = {
-  dataset: null,
-  key: '',
-  value: null,
-};
 
 function escapeHtml(value) {
   return `${value || ''}`
@@ -330,16 +290,95 @@ async function toggleGraphFullscreen(target) {
   await requestElementFullscreen(target);
 }
 
-function setProgress(visible, ratio = 0, label = '', stage = 'Loading') {
-  const safeRatio = Math.max(0, Math.min(ratio, 1));
+const LOAD_STEPS = ['plays', 'genres'];
+
+function showProgress(visible) {
   document.body.toggleAttribute('data-progress', visible);
   elements.progressShell.classList.toggle('hidden', !visible);
-  elements.progressShell.setAttribute('aria-busy', visible ? 'true' : 'false');
-  elements.progressFill.style.width = `${safeRatio * 100}%`;
-  elements.progressPercent.textContent = `${Math.round(safeRatio * 100)}%`;
-  elements.progressStage.textContent = stage;
-  elements.progressLabel.textContent = label;
-  signal.setProgress(visible ? safeRatio : 1);
+}
+
+/** A short wait with nothing to count, such as opening or saving a copy. */
+function showNote(note) {
+  showProgress(true);
+  elements.loadSteps.classList.add('hidden');
+  elements.progressLabel.textContent = note;
+}
+
+/** Marks one step as current. Steps before it are done, steps after it are waiting. */
+function showStep(step, ratio, count) {
+  const current = LOAD_STEPS.indexOf(step);
+  const percent = Math.round(Math.max(0, Math.min(ratio, 1)) * 100);
+  showProgress(true);
+  elements.loadSteps.classList.remove('hidden');
+
+  LOAD_STEPS.forEach((name, index) => {
+    const item = elements.loadSteps.querySelector(`[data-step="${name}"]`);
+    const bar = item.querySelector('.progress-bar');
+    const value = index < current ? 100 : index === current ? percent : 0;
+    item.dataset.state = value === 100 ? 'done' : index === current ? 'current' : 'next';
+    bar.setAttribute('aria-valuenow', `${value}`);
+    bar.firstElementChild.style.width = `${value}%`;
+    if (index >= current) {
+      item.querySelector('.load-count').textContent = index === current ? count : 'Next';
+    }
+  });
+
+  signal.setStage(step, ratio);
+}
+
+function startLoad() {
+  elements.progressLabel.textContent = '';
+  showStep('plays', 0, 'Connecting');
+}
+
+function endLoad() {
+  showProgress(false);
+  signal.setStage('idle');
+}
+
+/** The wave is only on screen until a history has loaded. */
+function captionWave(caption) {
+  elements.progressLabel.textContent = state.dataset ? '' : caption;
+}
+
+/** Keeps a running count of plays per artist, so the wave can name what has arrived so far. */
+function createTally(tracks = []) {
+  const counts = new Map();
+  const add = (items) => {
+    for (const { artist } of items) {
+      const key = normalizeKey(artist);
+      if (key) {
+        const entry = counts.get(key) || { artist, plays: 0 };
+        entry.plays += 1;
+        counts.set(key, entry);
+      }
+    }
+  };
+  add(tracks);
+
+  return {
+    add,
+    showArtists() {
+      const bands = [...counts.values()].map((entry) => ({ label: entry.artist, weight: entry.plays }));
+      if (bands.length) {
+        captionWave('Below: your top artists so far.');
+        signal.setBands('plays', bands);
+      }
+    },
+    showGenres(genresByArtist) {
+      const totals = new Map();
+      for (const [key, entry] of counts) {
+        const genre = genresByArtist[key] ? genreForTrack(entry, genresByArtist) : '';
+        if (genre && normalizeKey(genre) !== 'untagged') {
+          totals.set(genre, (totals.get(genre) || 0) + entry.plays);
+        }
+      }
+      if (totals.size) {
+        captionWave('Below: your top genres so far.');
+        signal.setBands('genres', [...totals].map(([label, weight]) => ({ label, weight })));
+      }
+    },
+  };
 }
 
 function currentStartTimestamp() {
@@ -509,14 +548,6 @@ function disableLoading(disabled) {
     elements.saveBrowser,
     elements.startDate,
     elements.statsPeriod,
-    elements.topTimeMode,
-    elements.topTimePeriod,
-    elements.topTimePlay,
-    elements.topTimeScrubber,
-    elements.topTimeSpeed,
-    elements.topTimeTop,
-    elements.topTimeType,
-    elements.topTimeWindow,
     elements.timelinePeriod,
     elements.timelineTop,
     elements.treemapGrouping,
@@ -551,7 +582,6 @@ function syncDatasetGenresFromState() {
   }
 
   state.dataset.genresByArtist = Object.fromEntries(state.tagsByArtist.entries());
-  resetTopTimeAnimationCache();
 }
 
 function renderMetricStrip(container, items) {
@@ -674,196 +704,6 @@ function formatPercentIncrease(value) {
   return `${formatNumber(Math.trunc(value))}%`;
 }
 
-function formatViewDate(value) {
-  if (!value) {
-    return '-';
-  }
-
-  return VIEW_DATE_FORMATTER.format(value);
-}
-
-function formatPeriodViewDate(value, period) {
-  if (!value) {
-    return '-';
-  }
-
-  if (period === 'year') {
-    return YEAR_VIEW_DATE_FORMATTER.format(value);
-  }
-
-  if (period === 'month' || period === 'quarter') {
-    return MONTH_VIEW_DATE_FORMATTER.format(value);
-  }
-
-  return formatViewDate(value);
-}
-
-function normalizeTopTimeSpeed(value) {
-  const parsed = Number.parseFloat(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return 1;
-  }
-
-  return parsed;
-}
-
-function topTimeAnimationOptions() {
-  return {
-    finishTimestamp: currentFinishTimestamp(),
-    mode: state.topTimeMode,
-    period: state.topTimePeriod,
-    rollingWindowPeriod: state.topTimeWindow,
-    startTimestamp: windowStartTimestamp(),
-    topCount: state.topTimeTop,
-    type: state.topTimeType,
-  };
-}
-
-function topTimeAnimationCacheKey(options) {
-  return [
-    options.type,
-    options.topCount,
-    options.period,
-    options.mode,
-    options.rollingWindowPeriod,
-    options.startTimestamp,
-    options.finishTimestamp,
-  ].join('|');
-}
-
-function getTopTimeAnimation() {
-  const options = topTimeAnimationOptions();
-  const cacheKey = topTimeAnimationCacheKey(options);
-
-  if (topTimeAnimationCache.dataset === state.dataset && topTimeAnimationCache.key === cacheKey) {
-    return topTimeAnimationCache.value;
-  }
-
-  const animation = buildTopItemsAnimation(state.dataset, options);
-  topTimeAnimationCache = {
-    dataset: state.dataset,
-    key: cacheKey,
-    value: animation,
-  };
-  return animation;
-}
-
-function resetTopTimeAnimationCache() {
-  topTimeAnimationCache = {
-    dataset: null,
-    key: '',
-    value: null,
-  };
-}
-
-function topTimePlaybackIntervalMs() {
-  return Math.max(TOP_TIME_PLAYBACK_MIN_MS, Math.round(TOP_TIME_PLAYBACK_BASE_MS / normalizeTopTimeSpeed(state.topTimeSpeed)));
-}
-
-function topTimePlaybackDelayMs() {
-  const interval = topTimePlaybackIntervalMs();
-  return Math.max(60, interval - Math.min(32, Math.round(interval * 0.03)));
-}
-
-function topTimePlaybackTransitionMs() {
-  const interval = topTimePlaybackIntervalMs();
-  return Math.max(220, interval + Math.min(48, Math.round(interval * 0.04)));
-}
-
-function topTimeTypeLabel(type, plural = true) {
-  const safeType = `${type || 'artist'}`.toLowerCase();
-  if (safeType === 'album') {
-    return plural ? 'albums' : 'album';
-  }
-
-  if (safeType === 'track') {
-    return plural ? 'tracks' : 'track';
-  }
-
-  if (safeType === 'genre') {
-    return plural ? 'genres' : 'genre';
-  }
-
-  if (safeType === 'parentgenre') {
-    return plural ? 'parent genres' : 'parent genre';
-  }
-
-  return plural ? 'artists' : 'artist';
-}
-
-function stopTopTimePlayback() {
-  if (topTimeTimer) {
-    window.clearTimeout(topTimeTimer);
-    topTimeTimer = null;
-  }
-
-  state.topTimePlaying = false;
-}
-
-function topTimeSignature(animation) {
-  const frames = animation?.frames || [];
-  const lastFrame = frames.length ? frames[frames.length - 1] : null;
-
-  return [
-    state.topTimeType,
-    state.topTimeTop,
-    state.topTimePeriod,
-    state.topTimeMode,
-    state.topTimeWindow,
-    windowStartTimestamp(),
-    currentFinishTimestamp(),
-    frames.length,
-    frames[0]?.date?.getTime?.() || 0,
-    lastFrame?.date?.getTime?.() || 0,
-  ].join('|');
-}
-
-function syncTopTimePlaybackButton(frameCount = 0) {
-  if (!elements.topTimePlay) {
-    return;
-  }
-
-  const atEnd = frameCount > 0 && state.topTimeFrameIndex >= frameCount - 1;
-  const label = state.topTimePlaying ? 'Pause' : atEnd && frameCount > 1 ? 'Replay' : 'Play';
-  elements.topTimePlay.textContent = label;
-  elements.topTimePlay.disabled = frameCount <= 1;
-}
-
-function syncTopTimePlayback(animation) {
-  if (topTimeTimer) {
-    window.clearTimeout(topTimeTimer);
-    topTimeTimer = null;
-  }
-
-  const frameCount = animation?.frames?.length || 0;
-  if (!state.topTimePlaying || state.route !== 'top-time' || frameCount <= 1) {
-    if (frameCount <= 1) {
-      state.topTimePlaying = false;
-    }
-    syncTopTimePlaybackButton(frameCount);
-    return;
-  }
-
-  if (state.topTimeFrameIndex >= frameCount - 1) {
-    state.topTimePlaying = false;
-    syncTopTimePlaybackButton(frameCount);
-    return;
-  }
-
-  syncTopTimePlaybackButton(frameCount);
-  topTimeTimer = window.setTimeout(() => {
-    state.topTimeFrameIndex = Math.min(state.topTimeFrameIndex + 1, frameCount - 1);
-    renderTopTime();
-  }, topTimePlaybackDelayMs());
-}
-
-function topTimeWindowLabel(animation, frame) {
-  const windowPeriod = animation.mode === 'rolling' ? animation.rollingWindowPeriod : animation.period;
-  const start = formatPeriodViewDate(frame.windowStartDate, windowPeriod);
-  const end = formatPeriodViewDate(frame.windowEndDate || frame.date, animation.period);
-  return `${start} to ${end}`;
-}
-
 function syncCloudPageFromApp(options = {}) {
   const username = cloudTargetUsername();
   if (!window.GraphFmCloud?.syncFromApp) {
@@ -909,10 +749,6 @@ function moveNeedle() {
 }
 
 function setRoute(route) {
-  if (state.route === 'top-time' && route !== 'top-time') {
-    stopTopTimePlayback();
-  }
-
   state.route = route;
   document.body.dataset.route = route;
   window.location.hash = route;
@@ -1408,78 +1244,6 @@ function renderStats() {
   });
 }
 
-function renderTopTime() {
-  const animation = getTopTimeAnimation();
-
-  if (elements.topTimeWindow) {
-    elements.topTimeWindow.disabled = state.topTimeMode !== 'rolling';
-  }
-
-  if (elements.topTimeSpeed) {
-    elements.topTimeSpeed.value = `${normalizeTopTimeSpeed(state.topTimeSpeed)}`;
-  }
-
-  if (!animation || animation.error || !animation.frames?.length) {
-    stopTopTimePlayback();
-    elements.topTimeEmpty.classList.remove('hidden');
-    elements.topTimeContent.classList.add('hidden');
-    elements.topTimeEmpty.textContent = animation?.error || 'Load a user to animate the top items over time.';
-    elements.topTimeSummary.textContent = '';
-    elements.topTimeFrameLabel.textContent = '';
-    if (elements.topTimeChart) {
-      elements.topTimeChart.innerHTML = '';
-    }
-    syncTopTimePlaybackButton(0);
-    return;
-  }
-
-  const nextSignature = topTimeSignature(animation);
-  if (nextSignature !== state.topTimeSignature) {
-    state.topTimeSignature = nextSignature;
-    state.topTimeFrameIndex = 0;
-    state.topTimePlaying = false;
-  }
-
-  state.topTimeFrameIndex = Math.max(0, Math.min(state.topTimeFrameIndex, animation.frames.length - 1));
-
-  const currentFrame = animation.frames[state.topTimeFrameIndex];
-  const leader = currentFrame.entries[0] || null;
-  const leaderLabel = leader?.secondary ? `${leader.label} — ${leader.secondary}` : leader?.label || '-';
-  elements.topTimeEmpty.classList.add('hidden');
-  elements.topTimeContent.classList.remove('hidden');
-  elements.topTimeSummary.textContent = '';
-  elements.topTimeTitle.textContent = `Top ${formatNumber(animation.topCount)} ${topTimeTypeLabel(animation.type)}`;
-  elements.topTimeFrameLabel.textContent = topTimeWindowLabel(animation, currentFrame);
-
-  renderMetricStrip(elements.topTimeMetrics, [
-    { label: 'Leader', value: leaderLabel },
-    { label: 'Their plays', value: formatNumber(leader?.count || 0) },
-    { label: 'All plays', value: formatNumber(currentFrame.totalCount || 0) },
-  ]);
-
-  if (elements.topTimeScrubber) {
-    elements.topTimeScrubber.min = '0';
-    elements.topTimeScrubber.max = `${Math.max(animation.frames.length - 1, 0)}`;
-    elements.topTimeScrubber.value = `${state.topTimeFrameIndex}`;
-    elements.topTimeScrubber.disabled = animation.frames.length <= 1;
-  }
-
-  if (elements.topTimeStepLabel) {
-    elements.topTimeStepLabel.textContent = `Frame ${formatNumber(state.topTimeFrameIndex + 1)} of ${formatNumber(animation.frames.length)}`;
-  }
-
-  renderBarRaceChart(elements.topTimeChart, {
-    animate: true,
-    colors: animation.colors,
-    currentFrame,
-    durationMs: state.topTimePlaying ? topTimePlaybackTransitionMs() : 120,
-    frameLabel: formatPeriodViewDate(currentFrame.date, animation.period),
-    topCount: animation.topCount,
-  });
-
-  syncTopTimePlayback(animation);
-}
-
 function renderAchievers() {
   const sourceRows = buildFirstAchievers(state.dataset, state.achieverThreshold, currentFinishTimestamp());
   if (!sourceRows.length) {
@@ -1639,11 +1403,6 @@ function renderCurrentView() {
 
   if (state.route === 'timeline') {
     renderTimeline();
-    return;
-  }
-
-  if (state.route === 'top-time') {
-    renderTopTime();
     return;
   }
 
@@ -1852,13 +1611,12 @@ function syncComparisonControls(dataset) {
   setDateControlDisplayValue(elements.uniquedEndDate, defaultFinish);
 }
 
-function applyDataset(dataset, source) {
+function applyDataset(dataset, source, genreColors = {}) {
   state.dataset = normalizeDataset(dataset);
   state.datasetSource = source;
-  homeColors = {};
+  homeColors = genreColors;
   state.tagsByArtist = mapGenresByArtist(state.dataset?.genresByArtist);
   state.treemapFocusGenre = '';
-  resetTopTimeAnimationCache();
 
   if (!state.dataset) {
     state.startDate = '';
@@ -1940,7 +1698,7 @@ async function handleSavedRestore(username) {
     return;
   }
 
-  setProgress(true, 1, '', 'Opening saved copy');
+  showNote('Opening your saved copy');
   setStatus('');
 
   try {
@@ -1957,24 +1715,27 @@ async function handleSavedRestore(username) {
   } catch (error) {
     setStatus(error.message || `Unable to restore the saved snapshot for ${username}.`, 'error');
   } finally {
-    setProgress(false);
+    showProgress(false);
   }
 }
 
+/** Most played first, so the genres that matter most are found first. */
 function uniqueArtistsFromTracks(tracks) {
   const byKey = new Map();
 
-  for (const track of tracks) {
-    const artistKey = normalizeKey(track.artist);
-    if (artistKey && !byKey.has(artistKey)) {
-      byKey.set(artistKey, track.artist);
+  for (const { artist } of tracks) {
+    const key = normalizeKey(artist);
+    if (key) {
+      const entry = byKey.get(key) || { artist, plays: 0 };
+      entry.plays += 1;
+      byKey.set(key, entry);
     }
   }
 
-  return [...byKey.values()].sort((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
+  return [...byKey.values()].sort((left, right) => right.plays - left.plays).map((entry) => entry.artist);
 }
 
-async function loadGenresForArtists(artists) {
+async function loadGenresForArtists(artists, tally, knownGenres = {}) {
   if (!artists.length) {
     return {};
   }
@@ -1999,7 +1760,11 @@ async function loadGenresForArtists(artists) {
   });
   let completed = Math.max(0, totalArtists - missing.length);
 
-  setProgress(true, 0.82 + (completed / totalArtists) * 0.17, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`, 'Finding genres');
+  const report = () => {
+    showStep('genres', completed / totalArtists, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`);
+    tally.showGenres({ ...knownGenres, ...genresByArtist });
+  };
+  report();
 
   const chunkSize = 24;
   for (let index = 0; index < missing.length; index += chunkSize) {
@@ -2012,18 +1777,19 @@ async function loadGenresForArtists(artists) {
     }
 
     completed = Math.min(totalArtists, completed + batch.length);
-    setProgress(true, 0.82 + (completed / totalArtists) * 0.17, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`, 'Finding genres');
+    report();
   }
 
   return genresByArtist;
 }
 
 async function loadAllScrobbles(username) {
-  const dedupedTracks = await downloadScrobbles(username);
+  const tally = createTally();
+  const dedupedTracks = await downloadScrobbles(username, tally);
 
   const artists = uniqueArtistsFromTracks(dedupedTracks);
   setStatus('');
-  const genresByArtist = await loadGenresForArtists(artists);
+  const genresByArtist = await loadGenresForArtists(artists, tally);
 
   return {
     genresByArtist,
@@ -2032,9 +1798,7 @@ async function loadAllScrobbles(username) {
   };
 }
 
-async function downloadScrobbles(username, options = {}) {
-  const progressBase = 0.08;
-  const progressSpan = 0.64;
+async function downloadScrobbles(username, tally, options = {}) {
   const requestOptions = {};
   const fromTimestamp = Number(options.fromTimestamp);
 
@@ -2042,13 +1806,18 @@ async function downloadScrobbles(username, options = {}) {
     requestOptions.from = Math.floor(fromTimestamp);
   }
 
-  setProgress(true, 0.04, options.connectLabel || '', options.connectStage || 'Connecting');
   const meta = await fetchScrobbleMeta(username, requestOptions);
   let tracks = [...meta.tracks];
   let loadedPages = 1;
   let loadedTracks = tracks.length;
 
-  setProgress(true, progressBase + (meta.totalPages ? (loadedPages / meta.totalPages) * progressSpan : progressSpan), `${formatNumber(loadedTracks)} of ${formatNumber(meta.totalTracks || loadedTracks)} plays`, options.downloadStage || 'Fetching plays');
+  const report = (pageTracks) => {
+    const total = Math.max(meta.totalTracks || 0, loadedTracks);
+    showStep('plays', meta.totalPages ? loadedPages / meta.totalPages : 1, `${formatNumber(loadedTracks)} of ${formatNumber(total)}`);
+    tally.add(normalizeTracks(pageTracks));
+    tally.showArtists();
+  };
+  report(meta.tracks);
 
   const remainingPages = Array.from({ length: Math.max((meta.totalPages || 1) - 1, 0) }, (_, index) => index + 2);
   let cursor = 0;
@@ -2061,17 +1830,13 @@ async function downloadScrobbles(username, options = {}) {
       tracks = tracks.concat(payload.tracks);
       loadedPages += 1;
       loadedTracks += payload.tracks.length;
-      const ratio = meta.totalPages ? loadedPages / meta.totalPages : 1;
-      setProgress(true, progressBase + ratio * progressSpan, `${formatNumber(loadedTracks)} of ${formatNumber(meta.totalTracks || loadedTracks)} plays`, options.downloadStage || 'Fetching plays');
+      report(payload.tracks);
     }
   }
 
   await Promise.all(Array.from({ length: Math.min(3, remainingPages.length || 1) }, () => worker()));
 
-  const dedupedTracks = dedupeTracks(normalizeTracks(tracks));
-  setProgress(true, 0.78, options.processingLabel || '', options.processingStage || 'Sorting');
-
-  return dedupedTracks;
+  return dedupeTracks(normalizeTracks(tracks));
 }
 
 async function resolveUpdateBaseDataset(username) {
@@ -2097,7 +1862,7 @@ async function beginApiUpdate() {
   setRoute('input');
   disableLoading(true);
   setButtonText(elements.updateApi, 'Updating...');
-  setProgress(true, 0.03, '', 'Checking for new plays');
+  startLoad();
   setStatus('');
 
   try {
@@ -2115,7 +1880,8 @@ async function beginApiUpdate() {
       throw new Error(`Could not determine the last saved day for ${baseDataset.username}.`);
     }
 
-    const recentTracks = await downloadScrobbles(username, {
+    const tally = createTally(baseDataset.tracks);
+    const recentTracks = await downloadScrobbles(username, tally, {
       fromTimestamp: overlapStartTimestamp,
     });
 
@@ -2138,9 +1904,9 @@ async function beginApiUpdate() {
     let newGenresByArtist = {};
     if (newArtists.length) {
       setStatus('');
-      newGenresByArtist = await loadGenresForArtists(newArtists);
+      newGenresByArtist = await loadGenresForArtists(newArtists, tally, existingGenresByArtist);
     } else {
-      setProgress(true, 0.94, '', 'Finishing');
+      showStep('genres', 1, 'No new artists');
     }
 
     const mergedDataset = sortDataset({
@@ -2157,7 +1923,7 @@ async function beginApiUpdate() {
     setStatus(`${formatNumber(addedTracks)} new plays added.`, 'success');
 
     if (elements.saveAfterLoad.checked) {
-      setProgress(true, 0.995, '', 'Saving');
+      showNote('Saving on this device');
       await saveDataset(mergedDataset);
       setStatus(`${formatNumber(addedTracks)} new plays added.`, 'success');
     }
@@ -2166,7 +1932,7 @@ async function beginApiUpdate() {
   } finally {
     disableLoading(false);
     setButtonText(elements.updateApi, 'Get new plays');
-    setProgress(false);
+    endLoad();
     void refreshSavedLookup();
   }
 }
@@ -2185,7 +1951,7 @@ async function beginApiLoad() {
   setRoute('input');
   disableLoading(true);
   setButtonText(elements.loadApi, 'Loading...');
-  setProgress(true, 0.03, '', 'Connecting');
+  startLoad();
   setStatus('');
 
   try {
@@ -2194,11 +1960,11 @@ async function beginApiLoad() {
       throw new Error(`${username} has no plays on Last.fm yet.`);
     }
 
-    applyDataset(dataset, 'api');
+    applyDataset(dataset, 'api', signal.genreColors());
     setStatus('');
 
     if (elements.saveAfterLoad.checked) {
-      setProgress(true, 0.995, '', 'Saving');
+      showNote('Saving on this device');
       await saveDataset(dataset);
       setStatus('');
     }
@@ -2207,7 +1973,7 @@ async function beginApiLoad() {
   } finally {
     disableLoading(false);
     setButtonText(elements.loadApi, 'Draw it');
-    setProgress(false);
+    endLoad();
     void refreshSavedLookup();
   }
 }
@@ -2314,7 +2080,6 @@ function applyQuickDateRange(daysValue) {
   state.finishDate = nextFinish;
   setDateControlDisplayValue(elements.startDate, state.startDate);
   setDateControlDisplayValue(elements.finishDate, state.finishDate);
-  stopTopTimePlayback();
   renderCurrentView();
 }
 
@@ -2586,73 +2351,6 @@ function wireEvents() {
     if (state.route === 'timeline') {
       renderTimeline();
     }
-  });
-
-  elements.topTimeType.addEventListener('change', () => {
-    state.topTimeType = elements.topTimeType.value;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimeTop.addEventListener('change', () => {
-    state.topTimeTop = Math.min(TOP_TIME_MAX_ITEMS, Math.max(1, Number(elements.topTimeTop.value) || 5));
-    elements.topTimeTop.value = `${state.topTimeTop}`;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimePeriod.addEventListener('change', () => {
-    state.topTimePeriod = elements.topTimePeriod.value;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimeMode.addEventListener('change', () => {
-    state.topTimeMode = elements.topTimeMode.value;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimeWindow.addEventListener('change', () => {
-    state.topTimeWindow = elements.topTimeWindow.value;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimeSpeed.addEventListener('change', () => {
-    state.topTimeSpeed = normalizeTopTimeSpeed(elements.topTimeSpeed.value);
-    elements.topTimeSpeed.value = `${state.topTimeSpeed}`;
-    if (state.route === 'top-time') {
-      renderTopTime();
-    }
-  });
-  elements.topTimePlay.addEventListener('click', () => {
-    const animation = getTopTimeAnimation();
-    const frameCount = animation?.frames?.length || 0;
-
-    if (frameCount <= 1) {
-      syncTopTimePlaybackButton(frameCount);
-      return;
-    }
-
-    if (state.topTimePlaying) {
-      stopTopTimePlayback();
-      syncTopTimePlaybackButton(frameCount);
-      return;
-    }
-
-    if (state.topTimeFrameIndex >= frameCount - 1) {
-      state.topTimeFrameIndex = 0;
-    }
-
-    state.topTimePlaying = true;
-    renderTopTime();
-  });
-  elements.topTimeScrubber.addEventListener('input', () => {
-    stopTopTimePlayback();
-    const maxFrame = Math.max(0, Number(elements.topTimeScrubber.max) || 0);
-    state.topTimeFrameIndex = Math.max(0, Math.min(Number(elements.topTimeScrubber.value) || 0, maxFrame));
-    renderTopTime();
   });
 
   elements.statsPeriod.addEventListener('change', () => {
