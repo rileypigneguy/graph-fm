@@ -16,8 +16,8 @@ import {
   sortTracksAscending,
   timestampToDateInput,
   tracksInWindow,
-} from './analytics.js?v=20261231';
-import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261231';
+} from './analytics.js?v=20261232';
+import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261232';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -29,8 +29,8 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { createSignal, renderGenreStream } from './stream.js?v=20261231';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261231';
+import { createSignal, renderGenreStream } from './stream.js?v=20261232';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261232';
 
 const ROUTE_META = {
   achievers: { description: 'Who reached the mark first.', title: 'Milestones' },

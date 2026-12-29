@@ -1,4 +1,4 @@
-import { SERIES_COLORS, SERIES_TINTS } from './analytics.js?v=20261231';
+import { SERIES_COLORS, SERIES_TINTS } from './analytics.js?v=20261232';
 
 const d3 = window.d3;
 const OTHER_COLOR = '#c9ced4';
@@ -386,19 +386,14 @@ export function renderGenreStream(container, timeline, formatNumber, previousCol
 
   svg
     .on('pointermove', (event) => {
-      const [px, py] = d3.pointer(event);
+      const [px] = d3.pointer(event);
       const row = rows[d3.bisector((item) => item.date).center(rows, x.invert(px))];
       const lines = [...keys.filter((key) => row[key] > 0).sort((left, right) => row[right] - row[left]), 'Other'];
-      const level = y.invert(py);
-      const hovered = series.find((band) => {
-        const point = band[rows.indexOf(row)];
-        return level >= point[0] && level < point[1];
-      })?.key;
       guide.attr('x1', x(row.date)).attr('x2', x(row.date)).attr('opacity', 1);
       tip.attr('hidden', null).html('');
       tip.append('strong').text(monthFormat.format(row.date));
       for (const key of lines) {
-        const line = tip.append('span').classed('stream-tip-current', key === hovered);
+        const line = tip.append('span');
         line.append('i').style('background', colors[key] || OTHER_COLOR);
         line.append('b').text(key);
         line.append('em').text(formatNumber(row[key]));

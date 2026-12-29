@@ -583,12 +583,6 @@ body[data-route='input'] .app-main {
   gap: 8px;
 }
 
-.stream-tip .stream-tip-current {
-  background: #ffffff;
-  color: var(--ink);
-  box-shadow: 0 0 0 4px #ffffff;
-}
-
 .stream-tip i {
   height: 10px;
 }
