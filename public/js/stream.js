@@ -1,4 +1,4 @@
-import { SERIES_COLORS, SERIES_TINTS } from './analytics.js?v=20261232';
+import { SERIES_COLORS, SERIES_TINTS } from './analytics.js?v=20261233';
 
 const d3 = window.d3;
 const OTHER_COLOR = '#c9ced4';

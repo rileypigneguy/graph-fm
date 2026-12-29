@@ -16,8 +16,8 @@ import {
   sortTracksAscending,
   timestampToDateInput,
   tracksInWindow,
-} from './analytics.js?v=20261232';
-import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261232';
+} from './analytics.js?v=20261233';
+import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261233';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -29,8 +29,8 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { createSignal, renderGenreStream } from './stream.js?v=20261232';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261232';
+import { createSignal, renderGenreStream } from './stream.js?v=20261233';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261233';
 
 const ROUTE_META = {
   achievers: { description: 'Who reached the mark first.', title: 'Milestones' },
@@ -114,12 +114,14 @@ const elements = {
   incrementSize: document.querySelector('#increment-size'),
   incrementSummary: document.querySelector('#increment-summary'),
   loadApi: document.querySelector('#load-api'),
+  loaderFeedback: document.querySelector('.loader-feedback'),
   loadSaved: document.querySelector('#load-saved'),
   updateApi: document.querySelector('#update-api'),
   loaderForm: document.querySelector('#loader-form'),
   loaderStatus: document.querySelector('#loader-status'),
   pageDescription: document.querySelector('#page-description'),
   pageTitle: document.querySelector('#page-title'),
+  landing: document.querySelector('.landing'),
   loadParts: document.querySelector('#load-parts'),
   progressLabel: document.querySelector('#progress-label'),
   progressShell: document.querySelector('#progress-shell'),
@@ -192,10 +194,29 @@ function escapeHtml(value) {
     .replace(/'/gu, '&#39;');
 }
 
+/** Progress and messages show next to whatever started them: the username form or the header. */
+function placeFeedback(nextToForm) {
+  if (nextToForm) {
+    elements.landing.append(elements.loaderFeedback);
+  } else {
+    elements.landing.after(elements.loaderFeedback);
+  }
+}
+
+/** The form is at the foot of the page once a history is loaded, so new messages can land below the fold. */
+function revealFeedback() {
+  if (elements.landing.contains(elements.loaderFeedback)) {
+    elements.loaderFeedback.scrollIntoView({ block: 'nearest' });
+  }
+}
+
 function setStatus(message, tone = 'info') {
   elements.loaderStatus.textContent = message;
   elements.loaderStatus.classList.remove('info', 'success', 'warning', 'error');
   elements.loaderStatus.classList.add(tone);
+  if (message) {
+    revealFeedback();
+  }
 }
 
 function setButtonText(button, label) {
@@ -328,6 +349,7 @@ function startLoad() {
   showPart('plays', 0, 'Connecting');
   showPart('genres', 0, '');
   showProgress(true);
+  revealFeedback();
 }
 
 function endLoad() {
@@ -1704,6 +1726,7 @@ async function handleSavedRestore(username) {
     setRoute('input');
     setActiveDataset(dataset.username);
     applyDataset(sortDataset(dataset), 'browser');
+    window.scrollTo(0, 0);
     setStatus('');
   } catch (error) {
     setStatus(error.message || `Unable to restore the saved snapshot for ${username}.`, 'error');
@@ -2026,6 +2049,7 @@ async function beginApiLoad() {
     }
 
     applyDataset(dataset, 'api', signal.genreColors());
+    window.scrollTo(0, 0);
     setStatus('');
 
     if (elements.saveAfterLoad.checked) {
@@ -2299,6 +2323,13 @@ function wireEvents() {
     void beginApiLoad();
   });
 
+  for (const type of ['click', 'keydown']) {
+    elements.loaderForm.addEventListener(type, () => {
+      if (state.dataset && !state.isLoading) {
+        placeFeedback(true);
+      }
+    }, true);
+  }
   elements.saveBrowser.addEventListener('click', () => {
     void saveCurrentDataset();
   });
@@ -2313,6 +2344,7 @@ function wireEvents() {
   });
 
   elements.accountRefresh.addEventListener('click', () => {
+    placeFeedback(false);
     elements.usernameInput.value = state.dataset?.username || elements.usernameInput.value;
     void beginApiUpdate();
   });
