@@ -1,6 +1,5 @@
 import { fetchArtistTags, fetchHealth, fetchScrobbleMeta, fetchScrobblePage } from './api.js';
 import {
-  averageChange,
   buildComparison,
   buildFirstAchievers,
   buildGenreTimeline,
@@ -13,16 +12,13 @@ import {
   formatDate,
   formatNumber,
   formatRankMovement,
+  genreForTrack,
   metricSeries,
-  periodLabel,
   sortTracksAscending,
-  summarizeDataset,
-  summarizeWindow,
   timestampToDateInput,
-  topArtistsOverall,
   tracksInWindow,
-} from './analytics.js?v=20261014-editorial';
-import { renderBarChart, renderBarRaceChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261014-editorial';
+} from './analytics.js?v=20261229';
+import { renderBarChart, renderBarRaceChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261229';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -34,108 +30,21 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261014-editorial';
+import { createSignal, renderGenreStream } from './stream.js?v=20261229';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261229';
 
 const ROUTE_META = {
-  achievers: {
-    description: 'The first artists to reach your play-count milestones.',
-    eyebrow: '09 / The first to get there',
-    title: 'Milestones',
-  },
-  cloud: {
-    description: 'Your artists, arranged by the genres and tags they share. Pick a name to follow its connections.',
-    eyebrow: '02 / The company they keep',
-    title: 'Artist map',
-  },
-  input: {
-    description: 'The artists, records and repeat plays that make up your Last.fm history. Pull up a chair. Put a record on.',
-    eyebrow: '01 / The collection',
-    title: 'You are\nwhat you play.',
-  },
-  increment: {
-    description: 'From a first listen to a thousand plays: how many artists sit in each play-count band?',
-    eyebrow: '08 / From once to on repeat',
-    title: 'Play counts',
-  },
-  rankings: {
-    description: 'Compare an earlier date with your latest collection. See who climbed, slipped, or stayed put.',
-    eyebrow: '03 / The usual suspects',
-    title: 'Rankings',
-  },
-  stats: {
-    description: 'A diary of your listening: plays, new discoveries, and the days you kept the music on.',
-    eyebrow: '07 / In heavy rotation',
-    title: 'Listening log',
-  },
-  'top-time': {
-    description: 'Press play and watch your favourites trade places through the years.',
-    eyebrow: '06 / Watch the charts change',
-    title: 'Chart race',
-  },
-  timeline: {
-    description: 'Trace the sounds that came and went, and the ones that never left.',
-    eyebrow: '05 / The changing seasons',
-    title: 'Genre history',
-  },
-  treemap: {
-    description: 'The shape of your collection. Explore a genre to see the artists inside it.',
-    eyebrow: '04 / File under',
-    title: 'Genre map',
-  },
-  uniqued: {
-    description: 'How much of your most-played music belongs to the same few artists?',
-    eyebrow: '10 / Old favourites, new favourites',
-    title: 'Repeat share',
-  },
+  achievers: { description: 'Who reached the mark first.', title: 'Milestones' },
+  cloud: { description: '', title: 'Artist map' },
+  increment: { description: 'How many artists you have played that often.', title: 'Play counts' },
+  input: { description: '', title: '' },
+  rankings: { description: '', title: 'Rankings' },
+  stats: { description: '', title: 'Listening log' },
+  timeline: { description: '', title: 'Genres over time' },
+  'top-time': { description: '', title: 'Chart race' },
+  treemap: { description: '', title: 'Genre map' },
+  uniqued: { description: 'Artists with the most entries in your top songs or albums.', title: 'Repeat share' },
 };
-
-const FEATURE_CARDS = [
-  {
-    description: 'Map top artists into tag-based clusters and explore the strongest shared connections.',
-    route: 'cloud',
-    title: 'Artist Cloud',
-  },
-  {
-    description: 'Compare artists, albums, tracks, or genres from one comparison date to the latest available snapshot.',
-    route: 'rankings',
-    title: 'Rank Comparison',
-  },
-  {
-    description: 'Zoom through genre blocks or parent genres and color artists by their rank movement.',
-    route: 'treemap',
-    title: 'Genre Treemap',
-  },
-  {
-    description: 'Read cumulative and rolling stacked-area charts for your top genres plus the long tail.',
-    route: 'timeline',
-    title: 'Genre Timeline',
-  },
-  {
-    description: 'Animate the top artists, albums, tracks, or genres through cumulative or rolling windows.',
-    route: 'top-time',
-    title: 'Top Over Time',
-  },
-  {
-    description: 'Track scrobbles, unique artists, albums, tracks, and genres by day, week, month, quarter, or year.',
-    route: 'stats',
-    title: 'Listening Stats',
-  },
-  {
-    description: 'Count how many artists fall into each scrobble-count band.',
-    route: 'increment',
-    title: 'Increment Analysis',
-  },
-  {
-    description: 'Find which artists crossed a playcount threshold first, sorted by the date they got there.',
-    route: 'achievers',
-    title: 'First Achievers',
-  },
-  {
-    description: 'Measure whether your top songs or albums are dominated by a small set of artists.',
-    route: 'uniqued',
-    title: 'Uniqued',
-  },
-];
 
 const DAY_SECONDS = 24 * 60 * 60;
 const COMPLETE_DATE_VALUE_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -146,18 +55,18 @@ const state = {
   dataset: null,
   datasetSource: 'none',
   finishDate: '',
+  homeRange: '365',
   incrementIncludeZero: true,
   incrementSize: 100,
   isLoading: false,
   rankCompareDate: '',
   rankType: 'artist',
   route: 'input',
-  savedDatasets: [],
   savedLookupRequestId: 0,
   savedSnapshotAvailable: false,
   startDate: '',
   statsSelectedKeys: [],
-  statsPeriod: 'day',
+  statsPeriod: 'week',
   tagRequestId: 0,
   topTimeFrameIndex: 0,
   topTimeMode: 'cumulative',
@@ -187,6 +96,18 @@ const state = {
 };
 
 const elements = {
+  accountRefresh: document.querySelector('#account-refresh'),
+  accountUser: document.querySelector('#account-user'),
+  dialNeedle: document.querySelector('.dial-needle'),
+  dialTrack: document.querySelector('.dial-track'),
+  home: document.querySelector('#home'),
+  homeAlbums: document.querySelector('#home-albums'),
+  homeArtists: document.querySelector('#home-artists'),
+  homePlays: document.querySelector('#home-plays'),
+  homeRanges: [...document.querySelectorAll('[data-home-range]')],
+  homeSince: document.querySelector('#home-since'),
+  homeStream: document.querySelector('#home-stream'),
+  homeTracks: document.querySelector('#home-tracks'),
   achieverBody: document.querySelector('#achiever-body'),
   achieverHead: document.querySelector('#achiever-head'),
   achieverMetrics: document.querySelector('#achiever-metrics'),
@@ -194,17 +115,8 @@ const elements = {
   achieverThreshold: document.querySelector('#achiever-threshold'),
   achieversContent: document.querySelector('#achievers-content'),
   achieversEmpty: document.querySelector('#achievers-empty'),
-  comparisonNote: document.querySelector('#comparison-note'),
-  datasetCount: document.querySelector('#dataset-count'),
-  datasetRange: document.querySelector('#dataset-range'),
-  datasetSource: document.querySelector('#dataset-source'),
-  datasetUser: document.querySelector('#dataset-user'),
   deleteCurrent: document.querySelector('#delete-current'),
   finishDate: document.querySelector('#finish-date'),
-  heroScrobbles: document.querySelector('#hero-scrobbles'),
-  heroSource: document.querySelector('#hero-source'),
-  heroUser: document.querySelector('#hero-user'),
-  heroWindow: document.querySelector('#hero-window'),
   incrementChart: document.querySelector('#increment-chart'),
   incrementContent: document.querySelector('#increment-content'),
   incrementEmpty: document.querySelector('#increment-empty'),
@@ -217,20 +129,10 @@ const elements = {
   updateApi: document.querySelector('#update-api'),
   loaderForm: document.querySelector('#loader-form'),
   loaderStatus: document.querySelector('#loader-status'),
-  overviewContent: document.querySelector('#overview-content'),
-  overviewEmpty: document.querySelector('#overview-empty'),
-  overviewNote: document.querySelector('#overview-note'),
-  overviewPages: document.querySelector('#overview-pages'),
-  overviewStats: document.querySelector('#overview-stats'),
-  overviewTopArtists: document.querySelector('#overview-top-artists'),
-  overviewWindow: document.querySelector('#overview-window'),
   pageDescription: document.querySelector('#page-description'),
-  pageEyebrow: document.querySelector('#page-eyebrow'),
   pageTitle: document.querySelector('#page-title'),
-  profileAvatar: document.querySelector('#profile-avatar'),
   progressFill: document.querySelector('#progress-fill'),
   progressLabel: document.querySelector('#progress-label'),
-  progressMeta: document.querySelector('#progress-meta'),
   progressPercent: document.querySelector('#progress-percent'),
   progressShell: document.querySelector('#progress-shell'),
   progressStage: document.querySelector('#progress-stage'),
@@ -245,11 +147,9 @@ const elements = {
   rankSummary: document.querySelector('#rank-summary'),
   rankType: document.querySelector('#rank-type'),
   rangePresets: [...document.querySelectorAll('.range-preset[data-range-days]')],
-  routeButtons: [...document.querySelectorAll('.sidebar-link[data-route]')],
+  routeButtons: [...document.querySelectorAll('.dial-stop[data-route]')],
   saveAfterLoad: document.querySelector('#save-after-load'),
   saveBrowser: document.querySelector('#save-browser'),
-  savedList: document.querySelector('#saved-list'),
-  savedLookup: document.querySelector('#saved-lookup'),
   startDate: document.querySelector('#start-date'),
   statsContent: document.querySelector('#stats-content'),
   statsCumulativeChart: document.querySelector('#stats-cumulative-chart'),
@@ -306,7 +206,6 @@ const elements = {
   uniquedTop: document.querySelector('#uniqued-top'),
   usernameInput: document.querySelector('#username-input'),
   views: [...document.querySelectorAll('.page-view')],
-  windowSummary: document.querySelector('#window-summary'),
 };
 
 const VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -314,6 +213,8 @@ const MONTH_VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { month: 's
 const YEAR_VIEW_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { year: 'numeric' });
 const TOP_TIME_PLAYBACK_BASE_MS = 900;
 const TOP_TIME_PLAYBACK_MIN_MS = 140;
+const signal = createSignal(document.querySelector('#signal'));
+let homeColors = {};
 let topTimeTimer = null;
 let topTimeAnimationCache = {
   dataset: null,
@@ -343,12 +244,6 @@ function setButtonText(button, label) {
 
   const target = button.querySelector('.button-text') || button;
   target.textContent = label;
-}
-
-function setSavedLookup(message, tone = 'missing') {
-  elements.savedLookup.textContent = message;
-  elements.savedLookup.classList.remove('found', 'missing', 'checking', 'error');
-  elements.savedLookup.classList.add(tone);
 }
 
 function fullscreenEnabled() {
@@ -435,41 +330,16 @@ async function toggleGraphFullscreen(target) {
   await requestElementFullscreen(target);
 }
 
-function setProgress(visible, ratio = 0, label = '', meta = '', stage = 'Loading from Last.fm') {
+function setProgress(visible, ratio = 0, label = '', stage = 'Loading') {
   const safeRatio = Math.max(0, Math.min(ratio, 1));
+  document.body.toggleAttribute('data-progress', visible);
   elements.progressShell.classList.toggle('hidden', !visible);
   elements.progressShell.setAttribute('aria-busy', visible ? 'true' : 'false');
   elements.progressFill.style.width = `${safeRatio * 100}%`;
   elements.progressPercent.textContent = `${Math.round(safeRatio * 100)}%`;
   elements.progressStage.textContent = stage;
   elements.progressLabel.textContent = label;
-  elements.progressMeta.textContent = meta || 'Waiting to start.';
-}
-
-function formatSourceLabel() {
-  if (state.datasetSource === 'browser') {
-    return 'Browser snapshot';
-  }
-
-  if (state.datasetSource === 'api') {
-    return 'Fresh API load';
-  }
-
-  return 'No data';
-}
-
-function avatarText(username) {
-  const parts = `${username || 'GF'}`
-    .trim()
-    .split(/\s+/u)
-    .filter(Boolean)
-    .slice(0, 2);
-
-  if (!parts.length) {
-    return 'GF';
-  }
-
-  return parts.map((part) => part.charAt(0).toUpperCase()).join('');
+  signal.setProgress(visible ? safeRatio : 1);
 }
 
 function currentStartTimestamp() {
@@ -504,14 +374,6 @@ function windowStartTimestamp() {
   }
 
   return Math.floor(date.getTime() / 1000);
-}
-
-function activeWindowTracks() {
-  if (!state.dataset?.tracks?.length) {
-    return [];
-  }
-
-  return tracksInWindow(state.dataset.tracks, windowStartTimestamp(), currentFinishTimestamp());
 }
 
 function artistScrobbleCountsToTimestamp(dataset, finishTimestamp) {
@@ -595,17 +457,6 @@ function toggleSelectedKey(selectedKeys, key) {
     : [...currentKeys, normalizedKey];
 }
 
-function formatWindowLabel() {
-  const start = currentStartTimestamp();
-  const finish = currentFinishTimestamp();
-  if (!Number.isFinite(start) || !Number.isFinite(finish)) {
-    return '-';
-  }
-
-  const days = Math.max(Math.round((finish - start) / (24 * 60 * 60)), 0) + 1;
-  return `${days} days`;
-}
-
 function startOfUtcDayTimestamp(timestamp) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) {
     return null;
@@ -623,23 +474,25 @@ function syncActionAvailability() {
   const datasetMatchesInput = hasDataset && normalizeKey(state.dataset?.username) === normalizedInputUser;
   const canIncrementallyUpdate = hasUsername && (datasetMatchesInput || state.savedSnapshotAvailable);
   const analysisEnabled = hasDataset && !state.isLoading;
-  const hasTargetUser = Boolean(elements.usernameInput.value.trim() || state.dataset?.username);
-  const cloudEnabled = hasTargetUser && !state.isLoading;
 
   elements.loadApi.disabled = state.isLoading || !hasUsername;
-  elements.updateApi.disabled = state.isLoading || !canIncrementallyUpdate;
-  elements.loadSaved.disabled = state.isLoading || !hasUsername;
-  elements.saveBrowser.disabled = state.isLoading || !hasDataset;
-  elements.deleteCurrent.disabled = state.isLoading || !hasTargetUser;
+  elements.updateApi.disabled = state.isLoading;
+  elements.loadSaved.disabled = state.isLoading;
+  elements.saveBrowser.disabled = state.isLoading;
+  elements.deleteCurrent.disabled = state.isLoading;
+  elements.accountRefresh.disabled = state.isLoading;
+
+  // Only offer what can be done right now.
+  elements.updateApi.hidden = !canIncrementallyUpdate;
+  elements.loadSaved.hidden = !state.savedSnapshotAvailable || datasetMatchesInput;
+  elements.saveBrowser.hidden = !datasetMatchesInput || state.savedSnapshotAvailable;
+  elements.deleteCurrent.hidden = !hasUsername || !state.savedSnapshotAvailable;
 
   for (const button of elements.routeButtons) {
-    const route = button.dataset.route;
-    const enabled = route === 'input' ? true : route === 'cloud' ? cloudEnabled : analysisEnabled;
-    button.disabled = !enabled;
-    button.classList.toggle('is-disabled', !enabled);
+    button.disabled = button.dataset.route !== 'input' && !analysisEnabled;
   }
 
-  if ((!hasDataset && state.route !== 'input' && state.route !== 'cloud') || (!cloudEnabled && state.route === 'cloud')) {
+  if (!hasDataset && state.route !== 'input') {
     setRoute('input');
   }
 }
@@ -810,7 +663,7 @@ function formatDaySpan(value) {
     return '-';
   }
 
-  return `${value.toFixed(1)} d`;
+  return `${formatNumber(Math.round(value))} days`;
 }
 
 function formatPercentIncrease(value) {
@@ -1005,18 +858,10 @@ function syncTopTimePlayback(animation) {
 }
 
 function topTimeWindowLabel(animation, frame) {
-  if (!frame) {
-    return '-';
-  }
-
   const windowPeriod = animation.mode === 'rolling' ? animation.rollingWindowPeriod : animation.period;
   const start = formatPeriodViewDate(frame.windowStartDate, windowPeriod);
   const end = formatPeriodViewDate(frame.windowEndDate || frame.date, animation.period);
-  if (animation.mode === 'rolling') {
-    return `Full trailing ${periodLabel(animation.rollingWindowPeriod).toLowerCase()} window from ${start} to ${end}.`;
-  }
-
-  return `Cumulative window from ${start} to ${end}.`;
+  return `${start} to ${end}`;
 }
 
 function syncCloudPageFromApp(options = {}) {
@@ -1037,58 +882,30 @@ function viewMeta(route) {
 
 function updateHero() {
   const meta = viewMeta(state.route);
-  const summary = summarizeDataset(state.dataset);
-  const cloudUser = cloudTargetUsername();
-  elements.pageEyebrow.textContent = meta.eyebrow;
   elements.pageTitle.textContent = meta.title;
   elements.pageDescription.textContent = meta.description;
-  elements.heroSource.textContent = state.route === 'cloud' ? 'Artist cloud' : formatSourceLabel();
-  elements.heroUser.textContent = state.route === 'cloud' ? cloudUser || '-' : state.dataset?.username || '-';
-  elements.heroScrobbles.textContent =
-    state.route === 'cloud' && !state.dataset?.tracks?.length ? '-' : formatNumber(summary.scrobbleCount || 0);
-  elements.heroWindow.textContent =
-    state.route === 'rankings'
-      ? state.dataset?.tracks?.length && state.rankCompareDate
-        ? `${formatDate(currentRankCompareTimestamp())} to ${formatDate(latestDatasetTimestamp())}`
-        : '-'
-      : state.route === 'cloud'
-        ? cloudUser
-          ? 'Tag graph'
-          : '-'
-      : state.dataset?.tracks?.length && state.startDate && state.finishDate
-        ? `${formatDate(currentStartTimestamp())} to ${formatDate(currentFinishTimestamp())}`
-        : '-';
 }
 
-function updateSidebarProfile() {
-  const summary = summarizeDataset(state.dataset);
-  const sidebarNote = document.querySelector('.sidebar-colophon__note');
-  if (sidebarNote) {
-    sidebarNote.textContent = state.dataset?.tracks?.length
-      ? 'Collection loaded. Pick a chapter.'
-      : 'Load a collection to explore.';
+function updateAccount() {
+  const loaded = Boolean(state.dataset?.tracks?.length);
+  if (document.body.toggleAttribute('data-loaded', loaded)) {
+    moveNeedle();
   }
-  if (elements.datasetSource) {
-    elements.datasetSource.textContent = formatSourceLabel();
+  elements.accountUser.textContent = state.dataset?.username || '';
+  elements.home.classList.toggle('hidden', !loaded);
+  signal.setRunning(!loaded);
+}
+
+function moveNeedle() {
+  const active = elements.routeButtons.find((button) => button.dataset.route === state.route);
+  if (!active?.offsetWidth) {
+    return;
   }
-  if (elements.datasetUser) {
-    elements.datasetUser.textContent = state.dataset?.username || 'Graph.fm';
-  }
-  if (elements.datasetCount) {
-    elements.datasetCount.textContent = formatNumber(summary.scrobbleCount || 0);
-  }
-  if (elements.datasetRange) {
-    elements.datasetRange.textContent =
-      summary.earliestTimestamp && summary.latestTimestamp
-        ? `${formatDate(summary.earliestTimestamp)} to ${formatDate(summary.latestTimestamp)}`
-        : 'No snapshot';
-  }
-  if (elements.profileAvatar) {
-    elements.profileAvatar.textContent = avatarText(state.dataset?.username);
-  }
-  if (elements.windowSummary) {
-    elements.windowSummary.textContent = state.dataset?.tracks?.length ? formatWindowLabel() : '-';
-  }
+
+  const center = active.offsetLeft + active.offsetWidth / 2;
+  elements.dialNeedle.style.transform = `translateX(${center}px)`;
+  const dial = elements.dialTrack.parentElement;
+  dial.scrollTo({ behavior: 'smooth', left: center - dial.clientWidth / 2 });
 }
 
 function setRoute(route) {
@@ -1110,38 +927,8 @@ function setRoute(route) {
     button.setAttribute('aria-current', active ? 'page' : 'false');
   }
 
-  updateHero();
+  moveNeedle();
   renderCurrentView();
-}
-
-function renderSavedDatasets() {
-  if (!elements.savedList) {
-    return;
-  }
-
-  if (!state.savedDatasets.length) {
-    elements.savedList.innerHTML = '<p class="empty-copy">No saved snapshots yet.</p>';
-    return;
-  }
-
-  elements.savedList.innerHTML = state.savedDatasets
-    .map(
-      (dataset) => `
-        <article class="saved-item">
-          <div>
-            <strong>${escapeHtml(dataset.username)}</strong>
-            <p>${escapeHtml(formatNumber(dataset.trackCount))} scrobbles saved on ${escapeHtml(
-              formatDate(Math.floor(dataset.savedAt / 1000)),
-            )}</p>
-          </div>
-          <div class="saved-actions">
-            <button class="secondary-button" data-action="restore" data-username="${escapeHtml(dataset.username)}" type="button">Restore</button>
-            <button class="ghost-button" data-action="delete" data-username="${escapeHtml(dataset.username)}" type="button">Delete</button>
-          </div>
-        </article>
-      `,
-    )
-    .join('');
 }
 
 function movementTone(row) {
@@ -1156,39 +943,78 @@ function movementTone(row) {
   return 'flat';
 }
 
-function movementLabel(row) {
-  const arrow = row.rankDelta > 0 ? '↑' : row.rankDelta < 0 ? '↓' : '•';
-  return `${arrow} ${formatRankMovement(row.rankDelta)}`;
+function topEntries(tracks, labelOf, secondaryOf) {
+  const counts = new Map();
+  for (const track of tracks) {
+    const label = labelOf(track);
+    if (!label) {
+      continue;
+    }
+
+    const secondary = secondaryOf(track);
+    const key = `${normalizeKey(label)}::${normalizeKey(secondary)}`;
+    const entry = counts.get(key) || { count: 0, label, secondary, track };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+
+  return [...counts.values()].sort((left, right) => right.count - left.count).slice(0, 10);
+}
+
+function renderTopList(container, entries, colors) {
+  const max = entries[0]?.count || 1;
+  container.innerHTML = entries
+    .map((entry) => {
+      const color = colors[genreForTrack(entry.track, state.dataset.genresByArtist)] || 'var(--other)';
+      return `
+        <li>
+          <span class="top-list__name">${escapeHtml(entry.label)}${
+            entry.secondary ? ` <small>${escapeHtml(entry.secondary)}</small>` : ''
+          }</span>
+          <span class="top-list__count">${escapeHtml(formatNumber(entry.count))}</span>
+          <span class="top-list__bar" style="width:${(entry.count / max) * 100}%;background:${color}"></span>
+        </li>
+      `;
+    })
+    .join('');
 }
 
 function renderOverview() {
-  if (elements.overviewPages) {
-    elements.overviewPages.innerHTML = '';
+  const tracks = state.dataset?.tracks;
+  if (!tracks?.length) {
+    return;
   }
 
-  if (elements.overviewStats) {
-    elements.overviewStats.innerHTML = '';
+  const first = tracks[0].timestamp;
+  const latest = latestDatasetTimestamp();
+  const allTime = state.homeRange === 'all';
+  const start = allTime ? first : Math.max(first, latest - 365 * DAY_SECONDS);
+  const visibleTracks = tracksInWindow(tracks, start, latest);
+
+  elements.homePlays.textContent = `${formatNumber(visibleTracks.length)} plays`;
+  elements.homeSince.textContent = allTime ? `since ${MONTH_VIEW_DATE_FORMATTER.format(new Date(first * 1000))}` : 'in 12 months';
+  for (const button of elements.homeRanges) {
+    button.setAttribute('aria-pressed', `${button.dataset.homeRange === state.homeRange}`);
   }
 
-  if (elements.overviewTopArtists) {
-    elements.overviewTopArtists.innerHTML = '';
+  // Start the rolling window early so the left edge isn't an artificial ramp from zero.
+  const longView = latest - start > 500 * DAY_SECONDS;
+  const timeline = buildGenreTimeline(
+    state.dataset,
+    longView ? 'quarter' : 'month',
+    30,
+    Math.max(first, start - 100 * DAY_SECONDS),
+    latest,
+  );
+  if (timeline) {
+    timeline.rollingCounts = timeline.rollingCounts.filter((row) => row.date.getTime() >= start * 1000);
   }
+  const colors = renderGenreStream(elements.homeStream, timeline, formatNumber, homeColors);
+  homeColors = colors;
 
-  if (elements.overviewWindow) {
-    elements.overviewWindow.textContent = '';
-  }
-
-  if (elements.overviewNote) {
-    elements.overviewNote.textContent = '';
-  }
-
-  if (elements.overviewEmpty) {
-    elements.overviewEmpty.classList.add('hidden');
-  }
-
-  if (elements.overviewContent) {
-    elements.overviewContent.classList.add('hidden');
-  }
+  renderTopList(elements.homeArtists, topEntries(visibleTracks, (track) => track.artist, () => ''), colors);
+  renderTopList(elements.homeAlbums, topEntries(visibleTracks, (track) => track.album, (track) => track.artist), colors);
+  renderTopList(elements.homeTracks, topEntries(visibleTracks, (track) => track.track, (track) => track.artist), colors);
 }
 
 function renderRankings() {
@@ -1215,50 +1041,45 @@ function renderRankings() {
         : state.rankType === 'genre'
           ? 'Genre'
           : state.rankType === 'parentGenre'
-            ? 'Parent Genre'
+            ? 'Genre family'
             : 'Artist';
   const isGenreLike = state.rankType === 'genre' || state.rankType === 'parentGenre';
-  const artistCountLabel = state.rankType === 'parentGenre' ? 'Artists in Parent Genre' : 'Artists in Genre';
+  const artistCountLabel = state.rankType === 'parentGenre' ? 'Artists' : 'Artists';
 
   renderMetricStrip(elements.rankMetrics, [
     { label: 'Climbed', value: formatNumber(movers) },
     { label: 'Slipped', value: formatNumber(decliners) },
-    { label: 'New in finish', value: formatNumber(newcomers) },
-    { label: 'Rows', value: formatNumber(rows.length) },
+    { label: 'New', value: formatNumber(newcomers) },
   ]);
 
-  elements.rankSummary.textContent = `Comparing cumulative ${columnLabel.toLowerCase()} ranks from ${formatDate(
-    comparison.startSnapshot.timestamp,
-  )} to the latest available snapshot on ${formatDate(
-    comparison.finishSnapshot.timestamp,
-  )}. Positive rank change follows GraphFM: old rank minus current rank.`;
-  elements.rankGrowthSummary.textContent = `Compares scrobble totals by rank position, up to rank 500 or until the old rank has fewer than 10 scrobbles.`;
+  elements.rankSummary.textContent = `${formatDate(comparison.startSnapshot.timestamp)} against ${formatDate(comparison.finishSnapshot.timestamp)}.`;
+  elements.rankGrowthSummary.textContent = 'How much the plays at each rank have grown. Top 500, at least 10 plays.';
 
   if (state.rankType === 'album' || state.rankType === 'track') {
     elements.rankHead.innerHTML = `
       <tr>
         <th>${renderSortButton('rankings', 'label', columnLabel)}</th>
         <th>${renderSortButton('rankings', 'secondary', 'Artist')}</th>
-        <th>${renderSortButton('rankings', 'finishRank', 'Rank (current)')}</th>
-        <th>${renderSortButton('rankings', 'startRank', 'Rank (old)')}</th>
-        <th>${renderSortButton('rankings', 'finishCount', 'Scrobbles (current)')}</th>
-        <th>${renderSortButton('rankings', 'startCount', 'Scrobbles (old)')}</th>
-        <th>${renderSortButton('rankings', 'rankDelta', 'Rank Change')}</th>
-        <th>${renderSortButton('rankings', 'playDelta', 'Scrobbles Change')}</th>
-        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', '% Increase')}</th>
+        <th>${renderSortButton('rankings', 'finishRank', 'Now')}</th>
+        <th>${renderSortButton('rankings', 'startRank', 'Then')}</th>
+        <th>${renderSortButton('rankings', 'finishCount', 'Plays now')}</th>
+        <th>${renderSortButton('rankings', 'startCount', 'Plays then')}</th>
+        <th>${renderSortButton('rankings', 'rankDelta', 'Move')}</th>
+        <th>${renderSortButton('rankings', 'playDelta', 'New plays')}</th>
+        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', 'Growth')}</th>
       </tr>
     `;
   } else if (isGenreLike) {
     elements.rankHead.innerHTML = `
       <tr>
         <th>${renderSortButton('rankings', 'label', columnLabel)}</th>
-        <th>${renderSortButton('rankings', 'finishRank', 'Rank (current)')}</th>
-        <th>${renderSortButton('rankings', 'startRank', 'Rank (old)')}</th>
-        <th>${renderSortButton('rankings', 'finishCount', 'Scrobbles (current)')}</th>
-        <th>${renderSortButton('rankings', 'startCount', 'Scrobbles (old)')}</th>
-        <th>${renderSortButton('rankings', 'rankDelta', 'Rank Change')}</th>
-        <th>${renderSortButton('rankings', 'playDelta', 'Scrobbles Change')}</th>
-        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', '% Increase')}</th>
+        <th>${renderSortButton('rankings', 'finishRank', 'Now')}</th>
+        <th>${renderSortButton('rankings', 'startRank', 'Then')}</th>
+        <th>${renderSortButton('rankings', 'finishCount', 'Plays now')}</th>
+        <th>${renderSortButton('rankings', 'startCount', 'Plays then')}</th>
+        <th>${renderSortButton('rankings', 'rankDelta', 'Move')}</th>
+        <th>${renderSortButton('rankings', 'playDelta', 'New plays')}</th>
+        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', 'Growth')}</th>
         <th>${renderSortButton('rankings', 'artistCount', artistCountLabel)}</th>
       </tr>
     `;
@@ -1266,13 +1087,13 @@ function renderRankings() {
     elements.rankHead.innerHTML = `
       <tr>
         <th>${renderSortButton('rankings', 'label', 'Artist')}</th>
-        <th>${renderSortButton('rankings', 'finishRank', 'Rank (current)')}</th>
-        <th>${renderSortButton('rankings', 'startRank', 'Rank (old)')}</th>
-        <th>${renderSortButton('rankings', 'finishCount', 'Scrobbles (current)')}</th>
-        <th>${renderSortButton('rankings', 'startCount', 'Scrobbles (old)')}</th>
-        <th>${renderSortButton('rankings', 'rankDelta', 'Rank Change')}</th>
-        <th>${renderSortButton('rankings', 'playDelta', 'Scrobbles Change')}</th>
-        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', '% Increase')}</th>
+        <th>${renderSortButton('rankings', 'finishRank', 'Now')}</th>
+        <th>${renderSortButton('rankings', 'startRank', 'Then')}</th>
+        <th>${renderSortButton('rankings', 'finishCount', 'Plays now')}</th>
+        <th>${renderSortButton('rankings', 'startCount', 'Plays then')}</th>
+        <th>${renderSortButton('rankings', 'rankDelta', 'Move')}</th>
+        <th>${renderSortButton('rankings', 'playDelta', 'New plays')}</th>
+        <th>${renderSortButton('rankings', 'scrobblePercentIncrease', 'Growth')}</th>
       </tr>
     `;
   }
@@ -1331,7 +1152,7 @@ function renderRankings() {
     .join('');
 
   renderRankGrowthChart(elements.rankGrowthChart, {
-    emptyMessage: 'No rank positions have at least 10 old scrobbles to compare.',
+    emptyMessage: 'No rank positions have at least 10 earlier plays to compare.',
     formatter: formatNumber,
     rows: comparison.rankGrowthRows,
   });
@@ -1364,8 +1185,8 @@ function syncTreemapToolbar(tree) {
 
   elements.treemapReset.classList.toggle('hidden', !focused);
   elements.treemapBreadcrumb.textContent = focused
-    ? `Zoomed into ${focused.name}. Use the button to return to the full treemap.`
-    : 'Click a genre block to zoom in.';
+    ? focused.name
+    : 'Select a genre to zoom in.';
 }
 
 function paintTreemap(tree) {
@@ -1417,7 +1238,7 @@ async function syncTreemapGenres(comparison) {
 
   const missing = artists.filter((artist) => !state.tagsByArtist.has(normalizeKey(artist)));
   if (!missing.length) {
-    elements.treemapStatus.textContent = `Genres ready for ${formatNumber(artists.length)} period-visible artists.`;
+    elements.treemapStatus.textContent = '';
     paintTreemap(activeTreemapTree().tree);
     return;
   }
@@ -1441,7 +1262,7 @@ async function syncTreemapGenres(comparison) {
     paintTreemap(activeTreemapTree().tree);
   }
 
-  elements.treemapStatus.textContent = `Genres ready for ${formatNumber(artists.length)} period-visible artists.`;
+  elements.treemapStatus.textContent = '';
 }
 
 function renderTreemapView() {
@@ -1462,13 +1283,11 @@ function renderTreemapView() {
 
   const visibleArtists = comparison.rows.filter((row) => row.finishRank <= state.treemapLimit && row.periodCount > 0);
   const taggedArtists = visibleArtists.filter((row) => state.tagsByArtist.has(normalizeKey(row.label))).length;
-  elements.treemapSummary.textContent = `${formatNumber(visibleArtists.length)} artists with plays in the selected period, grouped into ${formatNumber(
-    tree.children.length,
-  )} ${state.treemapGrouping === 'parent' ? 'parent genres' : 'genres'}. Tile size uses period plays; rank-change colors compare cumulative ranks at the start and finish dates.`;
+  elements.treemapSummary.textContent = '';
   elements.treemapStatus.textContent =
     taggedArtists < visibleArtists.length
-      ? `Resolving genres: ${formatNumber(taggedArtists)} of ${formatNumber(visibleArtists.length)} visible artists are already tagged.`
-      : `Genres ready for ${formatNumber(visibleArtists.length)} period-visible artists.`;
+      ? `Finding genres: ${formatNumber(taggedArtists)} of ${formatNumber(visibleArtists.length)} artists.`
+      : '';
 
   paintTreemap(tree);
   if (state.route === 'treemap') {
@@ -1496,11 +1315,7 @@ function renderTimeline() {
 
   state.timelineSelectedKeys = retainSelectedKeys(state.timelineSelectedKeys, timeline.keys);
 
-  elements.timelineSummary.textContent = `Using the shared sidebar window, each point keeps its own top ${formatNumber(
-    state.timelineTop,
-  )} genres and rolls the rest into Other. Rolling charts use a ${timeline.windowDays}-day window based on the selected ${periodLabel(
-    state.timelinePeriod,
-  ).toLowerCase()} cadence, and the legend includes every genre that reaches the cutoff somewhere in the selected range.`;
+  elements.timelineSummary.textContent = `${timeline.windowDays}-day rolling window. Select genres to isolate them.`;
 
   renderLegendChips(
     elements.timelineLegend,
@@ -1562,10 +1377,10 @@ function renderStats() {
   const seriesKeys = series.map((item) => item.key);
   state.statsSelectedKeys = retainSelectedKeys(state.statsSelectedKeys, seriesKeys);
   renderMetricStrip(elements.statsMetrics, [
-    { label: 'Window scrobbles', value: formatNumber(stats.summary.scrobbles) },
-    { label: 'Unique artists', value: formatNumber(stats.summary.uniqueArtists) },
-    { label: 'Unique tracks', value: formatNumber(stats.summary.uniqueTracks) },
-    { label: 'Unique genres', value: formatNumber(stats.summary.uniqueGenres) },
+    { label: 'Plays', value: formatNumber(stats.summary.scrobbles) },
+    { label: 'Artists', value: formatNumber(stats.summary.uniqueArtists) },
+    { label: 'Tracks', value: formatNumber(stats.summary.uniqueTracks) },
+    { label: 'Genres', value: formatNumber(stats.summary.uniqueGenres) },
   ]);
   renderLegendChips(
     elements.statsLegend,
@@ -1629,28 +1444,16 @@ function renderTopTime() {
   const currentFrame = animation.frames[state.topTimeFrameIndex];
   const leader = currentFrame.entries[0] || null;
   const leaderLabel = leader?.secondary ? `${leader.label} — ${leader.secondary}` : leader?.label || '-';
-  const modeSummary =
-    animation.mode === 'rolling'
-      ? `Each ${periodLabel(animation.period).toLowerCase()} frame ranks the top ${formatNumber(animation.topCount)} ${topTimeTypeLabel(
-          animation.type,
-        )} inside a full trailing ${periodLabel(animation.rollingWindowPeriod).toLowerCase()} window, advancing one ${periodLabel(
-          animation.period,
-        ).toLowerCase()} at a time.`
-      : `Each ${periodLabel(animation.period).toLowerCase()} frame ranks the top ${formatNumber(animation.topCount)} ${topTimeTypeLabel(
-          animation.type,
-        )} from the selected window start up through that snapshot.`;
-
   elements.topTimeEmpty.classList.add('hidden');
   elements.topTimeContent.classList.remove('hidden');
-  elements.topTimeSummary.textContent = modeSummary;
+  elements.topTimeSummary.textContent = '';
   elements.topTimeTitle.textContent = `Top ${formatNumber(animation.topCount)} ${topTimeTypeLabel(animation.type)}`;
-  elements.topTimeFrameLabel.textContent = `${formatPeriodViewDate(currentFrame.date, animation.period)}. ${topTimeWindowLabel(animation, currentFrame)}`;
+  elements.topTimeFrameLabel.textContent = topTimeWindowLabel(animation, currentFrame);
 
   renderMetricStrip(elements.topTimeMetrics, [
     { label: 'Leader', value: leaderLabel },
-    { label: 'Leader listens', value: formatNumber(leader?.count || 0) },
-    { label: 'Window listens', value: formatNumber(currentFrame.totalCount || 0) },
-    { label: 'Frames', value: formatNumber(animation.frames.length) },
+    { label: 'Their plays', value: formatNumber(leader?.count || 0) },
+    { label: 'All plays', value: formatNumber(currentFrame.totalCount || 0) },
   ]);
 
   if (elements.topTimeScrubber) {
@@ -1669,7 +1472,7 @@ function renderTopTime() {
     colors: animation.colors,
     currentFrame,
     durationMs: state.topTimePlaying ? topTimePlaybackTransitionMs() : 120,
-    frameLabel: `${periodLabel(animation.period)} snapshot • ${formatPeriodViewDate(currentFrame.date, animation.period)}`,
+    frameLabel: formatPeriodViewDate(currentFrame.date, animation.period),
     topCount: animation.topCount,
   });
 
@@ -1697,24 +1500,21 @@ function renderAchievers() {
     <tr>
       <th>${renderSortButton('achievers', 'rank', 'Rank')}</th>
       <th>${renderSortButton('achievers', 'artist', 'Artist')}</th>
-      <th>${renderSortButton('achievers', 'firstTimestamp', 'First scrobble')}</th>
-      <th>${renderSortButton('achievers', 'achievedTimestamp', 'Date achieved')}</th>
-      <th>${renderSortButton('achievers', 'daysToThreshold', 'Days to reach threshold')}</th>
-      <th>${renderSortButton('achievers', 'currentTotal', 'Current total')}</th>
+      <th>${renderSortButton('achievers', 'firstTimestamp', 'First play')}</th>
+      <th>${renderSortButton('achievers', 'achievedTimestamp', 'Got there')}</th>
+      <th>${renderSortButton('achievers', 'daysToThreshold', 'Time taken')}</th>
+      <th>${renderSortButton('achievers', 'currentTotal', 'Plays now')}</th>
     </tr>
   `;
 
   renderMetricStrip(elements.achieverMetrics, [
-    { label: 'Threshold', value: formatNumber(state.achieverThreshold) },
-    { label: 'Artists reached', value: formatNumber(sourceRows.length) },
-    { label: 'Avg days to threshold', value: formatDaySpan(averageDaysToThreshold) },
-    { label: 'First hit', value: formatDate(sourceRows[0].achievedTimestamp) },
-    { label: 'Last shown', value: formatDate(sourceRows[sourceRows.length - 1].achievedTimestamp) },
+    { label: 'Artists got there', value: formatNumber(sourceRows.length) },
+    { label: 'Average time', value: formatDaySpan(averageDaysToThreshold) },
+    { label: 'First', value: formatDate(sourceRows[0].achievedTimestamp) },
+    { label: 'Most recent', value: formatDate(sourceRows[sourceRows.length - 1].achievedTimestamp) },
   ]);
 
-  elements.achieverSummary.textContent = `Artists are ordered by when they first reached ${formatNumber(
-    state.achieverThreshold,
-  )} scrobbles, using plays up to ${formatDate(currentFinishTimestamp())}. The day count measures the time from an artist's first play to the moment they crossed the threshold.`;
+  elements.achieverSummary.textContent = '';
 
   elements.achieverBody.innerHTML = rows
     .map(
@@ -1749,25 +1549,15 @@ function renderIncrementAnalysis() {
 
   const visibleArtistTotal = rows.reduce((total, row) => total + row.artistCount, 0);
   renderMetricStrip(elements.incrementMetrics, [
-    { label: 'Increment', value: formatNumber(increment) },
-    ...(analysis.effectiveIncrement > increment
-      ? [{ label: 'Chart band', value: formatNumber(analysis.effectiveIncrement) }]
-      : []),
     { label: 'Artists shown', value: formatNumber(visibleArtistTotal) },
     { label: 'Total artists', value: formatNumber(analysis.artistTotal) },
-    { label: 'Highest artist total', value: formatNumber(analysis.maxCount) },
-    { label: 'Up to', value: formatDate(currentFinishTimestamp()) },
+    { label: 'Most played', value: formatNumber(analysis.maxCount) },
   ]);
 
-  elements.incrementSummary.textContent = `Artists are grouped by cumulative scrobbles through ${formatDate(
-    currentFinishTimestamp(),
-  )}. Empty bands are omitted.${
+  elements.incrementSummary.textContent =
     analysis.effectiveIncrement > increment
-      ? ` The chart combines ${formatNumber(increment)}-play steps into ${formatNumber(analysis.effectiveIncrement)}-play bands to keep it readable.`
-      : state.incrementIncludeZero
-        ? ' The first band starts at 0.'
-        : ` Bands below ${formatNumber(increment)} are hidden.`
-  }`;
+      ? `Bands widened to ${formatNumber(analysis.effectiveIncrement)} plays so they fit.`
+      : '';
 
   renderBarChart(elements.incrementChart, {
     bars: rows.map((row) => ({
@@ -1797,23 +1587,16 @@ function renderUniqued() {
       <th>${renderSortButton('uniqued', 'artist', 'Artist')}</th>
       <th>${renderSortButton('uniqued', 'topItem', state.uniquedMode === 'albums' ? 'Top album' : 'Top song')}</th>
       <th>${renderSortButton('uniqued', 'rank', 'Rank')}</th>
-      <th>${renderSortButton('uniqued', 'scrobbles', 'Scrobbles')}</th>
-      <th>${renderSortButton('uniqued', 'count', 'Count')}</th>
+      <th>${renderSortButton('uniqued', 'scrobbles', 'Plays')}</th>
+      <th>${renderSortButton('uniqued', 'count', 'Entries')}</th>
     </tr>
   `;
 
   renderMetricStrip(elements.uniquedMetrics, [
-    { label: 'Mode', value: state.uniquedMode === 'albums' ? 'Albums' : 'Songs' },
-    { label: 'Top X', value: formatNumber(state.uniquedTop) },
-    { label: 'Artists represented', value: formatNumber(sourceRows.length) },
-    { label: 'Up to', value: formatDate(finishTimestamp) },
+    { label: 'Artists', value: formatNumber(sourceRows.length) },
   ]);
 
-  elements.uniquedSummary.textContent = `Among the top ${formatNumber(state.uniquedTop)} ${
-    state.uniquedMode
-  }, these artists appear most often. The first item shown for each artist is their highest-ranked ${
-    state.uniquedMode === 'albums' ? 'album' : 'song'
-  }.`;
+  elements.uniquedSummary.textContent = '';
 
   elements.uniquedBody.innerHTML = rows
     .map(
@@ -1836,7 +1619,7 @@ function renderCloudView() {
 
 function renderCurrentView() {
   updateHero();
-  updateSidebarProfile();
+  updateAccount();
 
   if (state.route === 'cloud') {
     renderCloudView();
@@ -2071,6 +1854,7 @@ function syncComparisonControls(dataset) {
 function applyDataset(dataset, source) {
   state.dataset = normalizeDataset(dataset);
   state.datasetSource = source;
+  homeColors = {};
   state.tagsByArtist = mapGenresByArtist(state.dataset?.genresByArtist);
   state.treemapFocusGenre = '';
   resetTopTimeAnimationCache();
@@ -2084,7 +1868,7 @@ function applyDataset(dataset, source) {
     setDateControlDisplayValue(elements.finishDate, '');
     setDateControlDisplayValue(elements.rankCompareDate, '');
     setDateControlDisplayValue(elements.uniquedEndDate, '');
-    updateSidebarProfile();
+    updateAccount();
     updateHero();
     syncActionAvailability();
     renderCurrentView();
@@ -2095,7 +1879,7 @@ function applyDataset(dataset, source) {
   syncComparisonControls(state.dataset);
   elements.usernameInput.value = state.dataset.username;
   window.GraphFmCloud?.setUsername?.(state.dataset.username);
-  updateSidebarProfile();
+  updateAccount();
   updateHero();
   syncActionAvailability();
   renderCurrentView();
@@ -2111,23 +1895,15 @@ function sortDataset(dataset) {
   };
 }
 
-async function refreshSavedDatasets() {
-  state.savedDatasets = [];
-  renderSavedDatasets();
-}
-
 async function refreshSavedLookup() {
   const username = elements.usernameInput.value.trim();
   const requestId = ++state.savedLookupRequestId;
 
   if (!username) {
-    setSavedLookup('', 'missing');
     state.savedSnapshotAvailable = false;
     syncActionAvailability();
     return;
   }
-
-  setSavedLookup(`Checking saved snapshot for ${username}...`, 'checking');
 
   try {
     const dataset = await getDataset(username);
@@ -2137,16 +1913,11 @@ async function refreshSavedLookup() {
 
     if (dataset) {
       state.savedSnapshotAvailable = true;
-      setSavedLookup(
-        `Saved snapshot found for ${dataset.username}.`,
-        'found',
-      );
       syncActionAvailability();
       return;
     }
 
     state.savedSnapshotAvailable = false;
-    setSavedLookup(`No saved snapshot for ${username}.`, 'missing');
     syncActionAvailability();
   } catch (error) {
     if (requestId !== state.savedLookupRequestId) {
@@ -2154,7 +1925,6 @@ async function refreshSavedLookup() {
     }
 
     state.savedSnapshotAvailable = false;
-    setSavedLookup('Could not read browser storage for saved snapshots.', 'error');
     syncActionAvailability();
   }
 }
@@ -2165,25 +1935,24 @@ async function handleSavedRestore(username) {
   }
 
   if (!username) {
-    setStatus('Enter a username first, or use one of the saved snapshot cards below.', 'warning');
+    setStatus('Enter a username first.', 'warning');
     return;
   }
 
-  setProgress(true, 1, `Loading saved snapshot for ${username}.`, 'Reading the stored dataset from this browser.', 'Loading snapshot');
-  setStatus(`Checking browser storage for ${username}...`, 'info');
+  setProgress(true, 1, '', 'Opening saved copy');
+  setStatus('');
 
   try {
     const dataset = await getDataset(username);
     if (!dataset) {
-      setStatus(`No saved snapshot found for ${username} in this browser.`, 'warning');
-      await refreshSavedDatasets();
+      setStatus(`No saved copy of ${username} on this device.`, 'warning');
       return;
     }
 
     setRoute('input');
     setActiveDataset(dataset.username);
     applyDataset(sortDataset(dataset), 'browser');
-    setStatus(`Restored ${dataset.username} from browser storage.`, 'success');
+    setStatus('');
   } catch (error) {
     setStatus(error.message || `Unable to restore the saved snapshot for ${username}.`, 'error');
   } finally {
@@ -2229,13 +1998,7 @@ async function loadGenresForArtists(artists) {
   });
   let completed = Math.max(0, totalArtists - missing.length);
 
-  setProgress(
-    true,
-    0.82 + (completed / totalArtists) * 0.17,
-    `Resolved genres for ${formatNumber(completed)} of ${formatNumber(totalArtists)} artists.`,
-    `${formatNumber(missing.length)} artists still need Last.fm tags.`,
-    'Fetching genres',
-  );
+  setProgress(true, 0.82 + (completed / totalArtists) * 0.17, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`, 'Finding genres');
 
   const chunkSize = 24;
   for (let index = 0; index < missing.length; index += chunkSize) {
@@ -2248,28 +2011,17 @@ async function loadGenresForArtists(artists) {
     }
 
     completed = Math.min(totalArtists, completed + batch.length);
-    setProgress(
-      true,
-      0.82 + (completed / totalArtists) * 0.17,
-      `Resolved genres for ${formatNumber(completed)} of ${formatNumber(totalArtists)} artists.`,
-      `${formatNumber(Math.max(totalArtists - completed, 0))} artists still queued for genre lookup.`,
-      'Fetching genres',
-    );
+    setProgress(true, 0.82 + (completed / totalArtists) * 0.17, `${formatNumber(completed)} of ${formatNumber(totalArtists)} artists`, 'Finding genres');
   }
 
   return genresByArtist;
 }
 
 async function loadAllScrobbles(username) {
-  const dedupedTracks = await downloadScrobbles(username, {
-    connectLabel: 'Requesting scrobble metadata from Last.fm...',
-    connectMeta: 'Checking how many pages need to be downloaded.',
-    processingLabel: null,
-    processingMeta: 'Removing duplicates and sorting the full listening history.',
-  });
+  const dedupedTracks = await downloadScrobbles(username);
 
   const artists = uniqueArtistsFromTracks(dedupedTracks);
-  setStatus(`Loading ${username}: resolving genres for ${formatNumber(artists.length)} artists...`, 'info');
+  setStatus('');
   const genresByArtist = await loadGenresForArtists(artists);
 
   return {
@@ -2289,29 +2041,13 @@ async function downloadScrobbles(username, options = {}) {
     requestOptions.from = Math.floor(fromTimestamp);
   }
 
-  setProgress(
-    true,
-    0.04,
-    options.connectLabel || 'Requesting scrobble metadata from Last.fm...',
-    options.connectMeta || 'Checking how many pages need to be downloaded.',
-    options.connectStage || 'Connecting',
-  );
+  setProgress(true, 0.04, options.connectLabel || '', options.connectStage || 'Connecting');
   const meta = await fetchScrobbleMeta(username, requestOptions);
   let tracks = [...meta.tracks];
   let loadedPages = 1;
   let loadedTracks = tracks.length;
 
-  setProgress(
-    true,
-    progressBase + (meta.totalPages ? (loadedPages / meta.totalPages) * progressSpan : progressSpan),
-    options.pageLabel
-      ? options.pageLabel(loadedPages, meta.totalPages || 1)
-      : `Downloaded page ${loadedPages} of ${meta.totalPages || 1}.`,
-    options.pageMeta
-      ? options.pageMeta(loadedTracks, meta.totalTracks || loadedTracks)
-      : `${formatNumber(loadedTracks)} of about ${formatNumber(meta.totalTracks || loadedTracks)} scrobbles loaded.`,
-    options.downloadStage || 'Downloading pages',
-  );
+  setProgress(true, progressBase + (meta.totalPages ? (loadedPages / meta.totalPages) * progressSpan : progressSpan), `${formatNumber(loadedTracks)} of ${formatNumber(meta.totalTracks || loadedTracks)} plays`, options.downloadStage || 'Fetching plays');
 
   const remainingPages = Array.from({ length: Math.max((meta.totalPages || 1) - 1, 0) }, (_, index) => index + 2);
   let cursor = 0;
@@ -2325,30 +2061,14 @@ async function downloadScrobbles(username, options = {}) {
       loadedPages += 1;
       loadedTracks += payload.tracks.length;
       const ratio = meta.totalPages ? loadedPages / meta.totalPages : 1;
-      setProgress(
-        true,
-        progressBase + ratio * progressSpan,
-        options.progressLabel
-          ? options.progressLabel(loadedPages, meta.totalPages || 1)
-          : `Downloaded ${loadedPages} of ${meta.totalPages || 1} pages.`,
-        options.pageMeta
-          ? options.pageMeta(loadedTracks, meta.totalTracks || loadedTracks)
-          : `${formatNumber(loadedTracks)} of about ${formatNumber(meta.totalTracks || loadedTracks)} scrobbles loaded.`,
-        options.downloadStage || 'Downloading pages',
-      );
+      setProgress(true, progressBase + ratio * progressSpan, `${formatNumber(loadedTracks)} of ${formatNumber(meta.totalTracks || loadedTracks)} plays`, options.downloadStage || 'Fetching plays');
     }
   }
 
   await Promise.all(Array.from({ length: Math.min(3, remainingPages.length || 1) }, () => worker()));
 
   const dedupedTracks = dedupeTracks(normalizeTracks(tracks));
-  setProgress(
-    true,
-    0.78,
-    options.processingLabel || `Processing ${formatNumber(dedupedTracks.length)} downloaded scrobbles.`,
-    options.processingMeta || 'Removing duplicates and sorting the returned scrobbles.',
-    options.processingStage || 'Processing data',
-  );
+  setProgress(true, 0.78, options.processingLabel || '', options.processingStage || 'Sorting');
 
   return dedupedTracks;
 }
@@ -2376,14 +2096,8 @@ async function beginApiUpdate() {
   setRoute('input');
   disableLoading(true);
   setButtonText(elements.updateApi, 'Updating...');
-  setProgress(
-    true,
-    0.03,
-    'Preparing incremental update...',
-    'Looking for the latest saved day so the update can overlap safely and dedupe duplicates.',
-    'Preparing update',
-  );
-  setStatus(`Checking ${username} for new scrobbles from the last saved day onward...`, 'info');
+  setProgress(true, 0.03, '', 'Checking for new plays');
+  setStatus('');
 
   try {
     const baseDataset = await resolveUpdateBaseDataset(username);
@@ -2401,11 +2115,7 @@ async function beginApiUpdate() {
     }
 
     const recentTracks = await downloadScrobbles(username, {
-      connectLabel: `Checking for scrobbles from ${formatDate(overlapStartTimestamp)} onward...`,
-      connectMeta: 'Re-requesting the latest saved day and deduping overlaps so edge-of-day scrobbles are not missed.',
       fromTimestamp: overlapStartTimestamp,
-      processingLabel: 'Merging new scrobbles into the current snapshot.',
-      processingMeta: 'Removing overlaps with the stored dataset and sorting the combined history.',
     });
 
     const mergedTracks = dedupeTracks([...(baseDataset.tracks || []), ...recentTracks]);
@@ -2415,7 +2125,7 @@ async function beginApiUpdate() {
       if (normalizeKey(state.dataset?.username) !== normalizeKey(baseDataset.username)) {
         applyDataset(baseDataset, 'browser');
       }
-      setStatus(`No new scrobbles found for ${baseDataset.username} beyond the saved day starting ${formatDate(overlapStartTimestamp)}.`, 'success');
+      setStatus('No new plays since last time.', 'success');
       return;
     }
 
@@ -2426,16 +2136,10 @@ async function beginApiUpdate() {
 
     let newGenresByArtist = {};
     if (newArtists.length) {
-      setStatus(`Updating ${username}: resolving genres for ${formatNumber(newArtists.length)} new artists...`, 'info');
+      setStatus('');
       newGenresByArtist = await loadGenresForArtists(newArtists);
     } else {
-      setProgress(
-        true,
-        0.94,
-        `Merged ${formatNumber(addedTracks)} new scrobbles into the snapshot.`,
-        'All artists in the update already have stored genre data.',
-        'Finalizing update',
-      );
+      setProgress(true, 0.94, '', 'Finishing');
     }
 
     const mergedDataset = sortDataset({
@@ -2448,35 +2152,19 @@ async function beginApiUpdate() {
       username: baseDataset.username,
     });
 
-    const newGenreCount = Object.keys(newGenresByArtist).length;
     applyDataset(mergedDataset, 'api');
-    setStatus(
-      `Added ${formatNumber(addedTracks)} new scrobbles for ${mergedDataset.username}${
-        newGenreCount ? ` and resolved ${formatNumber(newGenreCount)} new artist genres` : ''
-      }.`,
-      'success',
-    );
+    setStatus(`${formatNumber(addedTracks)} new plays added.`, 'success');
 
     if (elements.saveAfterLoad.checked) {
-      setProgress(
-        true,
-        0.995,
-        'Saving the updated snapshot in your browser...',
-        'Writing the merged scrobbles to IndexedDB so the next update can resume from here.',
-        'Saving snapshot',
-      );
+      setProgress(true, 0.995, '', 'Saving');
       await saveDataset(mergedDataset);
-      await refreshSavedDatasets();
-      setStatus(
-        `Updated and saved ${formatNumber(mergedDataset.tracks.length)} total scrobbles for ${mergedDataset.username}.`,
-        'success',
-      );
+      setStatus(`${formatNumber(addedTracks)} new plays added.`, 'success');
     }
   } catch (error) {
     setStatus(error.message || 'Unable to update from Last.fm.', 'error');
   } finally {
     disableLoading(false);
-    setButtonText(elements.updateApi, 'Refresh history');
+    setButtonText(elements.updateApi, 'Get new plays');
     setProgress(false);
     void refreshSavedLookup();
   }
@@ -2496,42 +2184,28 @@ async function beginApiLoad() {
   setRoute('input');
   disableLoading(true);
   setButtonText(elements.loadApi, 'Loading...');
-  setProgress(true, 0.03, 'Starting Last.fm requests...', 'Waiting for the first response from Last.fm.', 'Connecting');
-  setStatus(`Loading ${username} from Last.fm...`, 'info');
+  setProgress(true, 0.03, '', 'Connecting');
+  setStatus('');
 
   try {
     const dataset = sortDataset(await loadAllScrobbles(username));
-    const genreCount = Object.keys(dataset.genresByArtist || {}).length;
     if (!dataset.tracks.length) {
-      throw new Error(`No historical scrobbles were returned for ${username}.`);
+      throw new Error(`${username} has no plays on Last.fm yet.`);
     }
 
     applyDataset(dataset, 'api');
-    setStatus(
-      `Loaded ${formatNumber(dataset.tracks.length)} scrobbles and ${formatNumber(genreCount)} artist genres for ${username}.`,
-      'success',
-    );
+    setStatus('');
 
     if (elements.saveAfterLoad.checked) {
-      setProgress(
-        true,
-        0.995,
-        'Saving the snapshot in your browser...',
-        'Writing the imported scrobbles to IndexedDB so they can be restored later.',
-        'Saving snapshot',
-      );
+      setProgress(true, 0.995, '', 'Saving');
       await saveDataset(dataset);
-      await refreshSavedDatasets();
-      setStatus(
-        `Loaded and saved ${formatNumber(dataset.tracks.length)} scrobbles plus ${formatNumber(genreCount)} artist genres for ${username}.`,
-        'success',
-      );
+      setStatus('');
     }
   } catch (error) {
-    setStatus(error.message || 'Unable to load scrobbles.', 'error');
+    setStatus(error.message || 'Unable to load plays.', 'error');
   } finally {
     disableLoading(false);
-    setButtonText(elements.loadApi, 'Open collection');
+    setButtonText(elements.loadApi, 'Draw it');
     setProgress(false);
     void refreshSavedLookup();
   }
@@ -2544,11 +2218,10 @@ async function saveCurrentDataset() {
   }
 
   try {
-    setStatus(`Saving ${state.dataset.username} in browser storage...`, 'info');
+    setStatus('');
     await saveDataset(state.dataset);
-    await refreshSavedDatasets();
     await refreshSavedLookup();
-    setStatus(`Saved ${state.dataset.username} to browser storage.`, 'success');
+    setStatus('Saved on this device.', 'success');
   } catch (error) {
     setStatus(error.message || 'Unable to save the current dataset.', 'error');
   }
@@ -2561,16 +2234,15 @@ async function deleteCurrentDataset() {
     return;
   }
 
-  const confirmed = window.confirm(`Delete the saved browser snapshot for ${username}?`);
+  const confirmed = window.confirm(`Delete the saved copy of ${username} from this device?`);
   if (!confirmed) {
     return;
   }
 
   try {
     await deleteDataset(username);
-    await refreshSavedDatasets();
     await refreshSavedLookup();
-    setStatus(`Deleted the saved snapshot for ${username}.`, 'success');
+    setStatus('Saved copy deleted.', 'success');
 
     if (normalizeKey(state.dataset?.username) === normalizeKey(username) && state.datasetSource === 'browser') {
       applyDataset(null, 'none');
@@ -2583,7 +2255,7 @@ async function deleteCurrentDataset() {
 function syncRouteFromHash() {
   const hashRoute = window.location.hash.replace('#', '');
   const validRoutes = Object.keys(ROUTE_META);
-  const nextRoute = validRoutes.includes(hashRoute) ? hashRoute : 'input';
+  const nextRoute = state.dataset && validRoutes.includes(hashRoute) ? hashRoute : 'input';
   setRoute(nextRoute);
 }
 
@@ -2809,43 +2481,19 @@ function wireEvents() {
     void handleSavedRestore(elements.usernameInput.value.trim());
   });
 
-  if (elements.savedList) {
-    elements.savedList.addEventListener('click', (event) => {
-      const button = event.target.closest('button[data-action]');
-      if (!button) {
-        return;
-      }
-
-      const username = button.dataset.username;
-      if (!username) {
-        return;
-      }
-
-      if (button.dataset.action === 'restore') {
-        void handleSavedRestore(username);
-        return;
-      }
-
-      if (button.dataset.action === 'delete') {
-        elements.usernameInput.value = username;
-        void deleteCurrentDataset();
-      }
-    });
-  }
-
-  if (elements.overviewPages) {
-    elements.overviewPages.addEventListener('click', (event) => {
-      const button = event.target.closest('button[data-feature-route]');
-      if (!button) {
-        return;
-      }
-
-      if (!state.dataset?.tracks?.length && button.dataset.featureRoute !== 'cloud') {
-        setStatus('Load a dataset first to open the analysis pages.', 'warning');
-        return;
-      }
-
-      setRoute(button.dataset.featureRoute);
+  elements.accountRefresh.addEventListener('click', () => {
+    elements.usernameInput.value = state.dataset?.username || elements.usernameInput.value;
+    void beginApiUpdate();
+  });
+  elements.accountUser.addEventListener('click', () => {
+    setRoute('input');
+    elements.usernameInput.focus();
+    elements.usernameInput.select();
+  });
+  for (const button of elements.homeRanges) {
+    button.addEventListener('click', () => {
+      state.homeRange = button.dataset.homeRange;
+      renderOverview();
     });
   }
 
@@ -2873,6 +2521,7 @@ function wireEvents() {
   elements.usernameInput.addEventListener('input', () => {
     const username = elements.usernameInput.value.trim();
     window.GraphFmCloud?.setUsername?.(username);
+    signal.tune(username);
     state.savedSnapshotAvailable = false;
     syncActionAvailability();
     void refreshSavedLookup();
@@ -3085,26 +2734,16 @@ function wireEvents() {
 
   for (const button of elements.routeButtons) {
     button.addEventListener('click', () => {
-      if (button.disabled) {
-        setStatus(
-          button.dataset.route === 'cloud'
-            ? 'Enter a username first to open artist cloud.'
-            : 'Load a dataset first to unlock the analysis pages.',
-          'warning',
-        );
-        return;
-      }
-
       setRoute(button.dataset.route);
     });
   }
 
   window.addEventListener('hashchange', syncRouteFromHash);
   window.addEventListener('resize', () => {
-    if (state.route !== 'input') {
-      renderCurrentView();
-    }
+    moveNeedle();
+    renderCurrentView();
   });
+  void document.fonts?.ready.then(moveNeedle);
 }
 
 async function init() {
@@ -3113,8 +2752,22 @@ async function init() {
   syncFullscreenButtons();
   syncActionAvailability();
   updateHero();
-  updateSidebarProfile();
+  updateAccount();
   renderOverview();
+
+  try {
+    const activeDataset = await getActiveDataset();
+    if (activeDataset) {
+      applyDataset(sortDataset(activeDataset), 'browser');
+      setStatus('');
+    }
+  } catch (error) {
+    setStatus(error.message || 'Unable to restore the last saved browser snapshot.', 'error');
+  }
+
+  syncRouteFromHash();
+  document.body.removeAttribute('data-boot');
+  void refreshSavedLookup();
 
   try {
     const health = await fetchHealth();
@@ -3124,25 +2777,6 @@ async function init() {
   } catch (error) {
     setStatus(error.message || 'Unable to reach the local server.', 'error');
   }
-
-  try {
-    await refreshSavedDatasets();
-    await refreshSavedLookup();
-  } catch (error) {
-    setStatus(error.message || 'Unable to read saved browser data.', 'error');
-  }
-
-  try {
-    const activeDataset = await getActiveDataset();
-    if (activeDataset) {
-      applyDataset(sortDataset(activeDataset), 'browser');
-      setStatus(`Restored ${activeDataset.username} from the last saved browser snapshot.`, 'success');
-    }
-  } catch (error) {
-    setStatus(error.message || 'Unable to restore the last saved browser snapshot.', 'error');
-  }
-
-  syncRouteFromHash();
 }
 
 void init();

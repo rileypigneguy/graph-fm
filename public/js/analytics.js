@@ -246,7 +246,7 @@ function genreRecordForArtist(artist, genresByArtist) {
   };
 }
 
-function genreForTrack(track, genresByArtist) {
+export function genreForTrack(track, genresByArtist) {
   return labelTag(genreRecordForArtist(track.artist, genresByArtist).genre || 'untagged');
 }
 
@@ -680,21 +680,12 @@ export function buildTreemapTree(periodData, artistTagsByKey, options = {}) {
   };
 }
 
+// Ordered so that neighbouring series stay distinct with colour-vision deficiency.
+export const SERIES_COLORS = ['#e8432e', '#2a5bd7', '#e39a00', '#00875a', '#e07ab5', '#7a3fb0', '#2b9fc4', '#a0522d'];
+export const SERIES_TINTS = ['#f3a196', '#94adeb', '#f1cc80', '#80c3ac', '#efbcda', '#bc9fd7', '#95cfe1', '#cfa896'];
+
 function createGenrePalette(keys) {
-  const palette = [
-    '#c5432b',
-    '#717b56',
-    '#b98c40',
-    '#6b7f8f',
-    '#906679',
-    '#b75c3b',
-    '#44766b',
-    '#8b9162',
-    '#9a4f43',
-    '#8d9fac',
-    '#aa897c',
-    '#a8a172',
-  ];
+  const palette = [...SERIES_COLORS, ...SERIES_TINTS];
 
   return Object.fromEntries(keys.map((key, index) => [key, palette[index % palette.length]]));
 }
@@ -880,21 +871,9 @@ function shiftDateByPeriod(date, period, amount) {
   return result;
 }
 
-function stableColorForKey(key) {
-  let hash = 0;
-
-  for (const character of `${key || ''}`) {
-    hash = (hash * 31 + character.charCodeAt(0)) | 0;
-  }
-
-  const hue = Math.abs(hash) % 360;
-  const saturation = 64 + (Math.abs(hash >> 5) % 12);
-  const lightness = 54 + (Math.abs(hash >> 11) % 10);
-  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
-}
-
 function createStableItemPalette(keys) {
-  return Object.fromEntries(keys.map((key) => [key, stableColorForKey(key)]));
+  const palette = [...SERIES_COLORS, ...SERIES_TINTS];
+  return Object.fromEntries(keys.map((key, index) => [key, palette[index % palette.length]]));
 }
 
 export function buildTopItemsAnimation(dataset, options = {}) {
@@ -927,7 +906,7 @@ export function buildTopItemsAnimation(dataset, options = {}) {
   const windowTracks = tracksInWindow(tracks, startTimestamp, finishTimestamp);
   if (!windowTracks.length) {
     return {
-      error: 'No scrobbles fall inside the selected window.',
+      error: 'No plays fall inside the selected window.',
     };
   }
 
@@ -1198,7 +1177,7 @@ export function buildGenreTimeline(dataset, period = 'month', topCount = 10, sta
   const cumulativeRows = normalizeTimelineRows(cumulativeSeries.rows, keys);
   const rollingRows = normalizeTimelineRows(rollingSeries.rows, keys);
   const colors = createGenrePalette(keys);
-  colors.Other = '#999b89';
+  colors.Other = '#c9ced4';
 
   return {
     colors,
@@ -1366,11 +1345,11 @@ export function averageChange(rows) {
 
 export function metricSeries(periodBuckets) {
   return [
-    { color: '#c5432b', key: 'scrobbles', label: 'Scrobbles', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.scrobbles })) },
-    { color: '#717b56', key: 'uniqueArtists', label: 'Unique artists', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueArtists })) },
-    { color: '#b98c40', key: 'uniqueAlbums', label: 'Unique albums', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueAlbums })) },
-    { color: '#6b7f8f', key: 'uniqueTracks', label: 'Unique tracks', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueTracks })) },
-    { color: '#906679', key: 'uniqueGenres', label: 'Unique genres', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueGenres })) },
+    { color: '#e8432e', key: 'scrobbles', label: 'Plays', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.scrobbles })) },
+    { color: '#2a5bd7', key: 'uniqueArtists', label: 'Artists', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueArtists })) },
+    { color: '#e39a00', key: 'uniqueAlbums', label: 'Albums', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueAlbums })) },
+    { color: '#00875a', key: 'uniqueTracks', label: 'Tracks', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueTracks })) },
+    { color: '#e07ab5', key: 'uniqueGenres', label: 'Genres', values: periodBuckets.map((bucket) => ({ x: bucket.date, y: bucket.uniqueGenres })) },
   ];
 }
 
