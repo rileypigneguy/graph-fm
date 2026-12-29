@@ -16,8 +16,9 @@ import {
   sortTracksAscending,
   timestampToDateInput,
   tracksInWindow,
-} from './analytics.js?v=20261233';
-import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261233';
+} from './analytics.js?v=20261235';
+import { renderBarChart, renderLegendChips, renderLineChart, renderRankGrowthChart, renderStackedAreaChart } from './charts.js?v=20261235';
+import { albumUrl, artistUrl, trackUrl, userUrl } from './lastfm.js?v=20261235';
 import { normalizeDataset, normalizeGenreRecord, normalizeTracks, predeterminedGenreForArtist } from './corrections.js';
 import {
   deleteDataset,
@@ -29,8 +30,8 @@ import {
   saveDataset,
   setActiveDataset,
 } from './storage.js';
-import { createSignal, renderGenreStream } from './stream.js?v=20261233';
-import { renderLegend, renderTreemap } from './treemap.js?v=20261233';
+import { createSignal, renderGenreStream } from './stream.js?v=20261235';
+import { renderLegend, renderTreemap } from './treemap.js?v=20261235';
 
 const ROUTE_META = {
   achievers: { description: 'Who reached the mark first.', title: 'Milestones' },
@@ -86,6 +87,7 @@ const state = {
 const elements = {
   accountRefresh: document.querySelector('#account-refresh'),
   accountUser: document.querySelector('#account-user'),
+  creditUser: document.querySelector('#credit-user'),
   dialNeedle: document.querySelector('.dial-needle'),
   dialTrack: document.querySelector('.dial-track'),
   home: document.querySelector('#home'),
@@ -742,7 +744,11 @@ function updateAccount() {
   if (document.body.toggleAttribute('data-loaded', loaded)) {
     moveNeedle();
   }
-  elements.accountUser.textContent = state.dataset?.username || '';
+  const username = state.dataset?.username || '';
+  elements.accountUser.textContent = username;
+  elements.creditUser.classList.toggle('hidden', !loaded);
+  elements.creditUser.textContent = `${username} on Last.fm`;
+  elements.creditUser.href = userUrl(username);
   elements.home.classList.toggle('hidden', !loaded);
   signal.setRunning(!loaded);
 }
@@ -808,15 +814,28 @@ function topEntries(tracks, labelOf, secondaryOf) {
   return [...counts.values()].sort((left, right) => right.count - left.count).slice(0, 10);
 }
 
-function renderTopList(container, entries, colors) {
+/** A name that opens its Last.fm page, or plain text when it has none. */
+function lastFmLink(label, url) {
+  const text = escapeHtml(label);
+  return url ? `<a class="lastfm-link" href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>` : text;
+}
+
+function itemUrl(type, label, artist) {
+  if (type === 'album') {
+    return albumUrl(artist, label);
+  }
+  return type === 'track' ? trackUrl(artist, label) : artistUrl(label);
+}
+
+function renderTopList(container, entries, colors, type) {
   const max = entries[0]?.count || 1;
   container.innerHTML = entries
     .map((entry) => {
       const color = colors[genreForTrack(entry.track, state.dataset.genresByArtist)] || 'var(--other)';
       return `
         <li>
-          <span class="top-list__name">${escapeHtml(entry.label)}${
-            entry.secondary ? ` <small>${escapeHtml(entry.secondary)}</small>` : ''
+          <span class="top-list__name">${lastFmLink(entry.label, itemUrl(type, entry.label, entry.secondary))}${
+            entry.secondary ? ` <small>${lastFmLink(entry.secondary, artistUrl(entry.secondary))}</small>` : ''
           }</span>
           <span class="top-list__count">${escapeHtml(formatNumber(entry.count))}</span>
           <span class="top-list__bar" style="width:${(entry.count / max) * 100}%;background:${color}"></span>
@@ -864,9 +883,9 @@ function renderOverview() {
     .map(([genre, color]) => `<span class="legend-chip"><i class="legend-swatch" style="background:${color}"></i>${escapeHtml(genre)}</span>`)
     .join('');
 
-  renderTopList(elements.homeArtists, topEntries(visibleTracks, (track) => track.artist, () => ''), colors);
-  renderTopList(elements.homeAlbums, topEntries(visibleTracks, (track) => track.album, (track) => track.artist), colors);
-  renderTopList(elements.homeTracks, topEntries(visibleTracks, (track) => track.track, (track) => track.artist), colors);
+  renderTopList(elements.homeArtists, topEntries(visibleTracks, (track) => track.artist, () => ''), colors, 'artist');
+  renderTopList(elements.homeAlbums, topEntries(visibleTracks, (track) => track.album, (track) => track.artist), colors, 'album');
+  renderTopList(elements.homeTracks, topEntries(visibleTracks, (track) => track.track, (track) => track.artist), colors, 'track');
 }
 
 function renderRankings() {
@@ -959,8 +978,8 @@ function renderRankings() {
       if (state.rankType === 'album' || state.rankType === 'track') {
         return `
           <tr>
-            <td>${escapeHtml(row.label)}</td>
-            <td>${escapeHtml(row.secondary)}</td>
+            <td>${lastFmLink(row.label, itemUrl(state.rankType, row.label, row.secondary))}</td>
+            <td>${lastFmLink(row.secondary, artistUrl(row.secondary))}</td>
             <td class="rank-cell">${row.finishRank}</td>
             <td class="rank-cell">${row.startRank || formatNumber(comparison.rows.length)}</td>
             <td class="rank-cell">${escapeHtml(formatNumber(row.finishCount))}</td>
@@ -990,7 +1009,7 @@ function renderRankings() {
 
       return `
         <tr>
-          <td>${escapeHtml(row.label)}</td>
+          <td>${lastFmLink(row.label, artistUrl(row.label))}</td>
           <td class="rank-cell">${row.finishRank}</td>
           <td class="rank-cell">${row.startRank || formatNumber(comparison.rows.length)}</td>
           <td class="rank-cell">${escapeHtml(formatNumber(row.finishCount))}</td>
@@ -1301,7 +1320,7 @@ function renderAchievers() {
       (row) => `
         <tr>
           <td class="rank-cell">${row.rank}</td>
-          <td>${escapeHtml(row.artist)}</td>
+          <td>${lastFmLink(row.artist, artistUrl(row.artist))}</td>
           <td>${escapeHtml(formatDate(row.firstTimestamp))}</td>
           <td>${escapeHtml(formatDate(row.achievedTimestamp))}</td>
           <td class="rank-cell">${escapeHtml(formatDaySpan(row.daysToThreshold))}</td>
@@ -1382,8 +1401,8 @@ function renderUniqued() {
     .map(
       (row) => `
         <tr>
-          <td>${escapeHtml(row.artist)}</td>
-          <td>${escapeHtml(row.topItem)}</td>
+          <td>${lastFmLink(row.artist, artistUrl(row.artist))}</td>
+          <td>${lastFmLink(row.topItem, itemUrl(state.uniquedMode === 'albums' ? 'album' : 'track', row.topItem, row.artist))}</td>
           <td class="rank-cell">${escapeHtml(formatNumber(row.rank))}</td>
           <td class="rank-cell">${escapeHtml(formatNumber(row.scrobbles))}</td>
           <td class="rank-cell">${escapeHtml(formatNumber(row.count))}</td>
