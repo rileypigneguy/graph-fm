@@ -395,6 +395,15 @@ body[data-route='input'] .app-main {
   width: min(100%, 860px);
 }
 
+.landing .loader-feedback {
+  padding: 0;
+  scroll-margin-bottom: 32px;
+}
+
+.landing .loader-feedback > :not(.hidden, :empty) {
+  margin-top: 0;
+}
+
 .progress-shell p:empty {
   display: none;
 }
